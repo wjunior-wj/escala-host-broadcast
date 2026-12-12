@@ -780,14 +780,56 @@ var Engine = (function () {
     opts = opts || {};
     var idx = { comp: 0, fase: 1, dia: 2, data: 3, hora: 4, cidade: 5, estadio: 6, mand: 7, visit: 8 };
     var rows = [], ignored = [], other = 0, sede = '';
+    /* tabela sem cabeçalho de colunas ("10/01 | domingo | Juventus | x | São Bernardo"), com a rodada e os
+       detentores numa linha de título ("1ª RODADA · domingo, 10/01 | Record | YouTube ..."), e o campeonato no título da planilha */
+    var ctxComp = '', ctxFase = '', detCols = {};
+    function cell(v) { return v instanceof Date ? v : String(v == null ? '' : v).trim(); }
+    var XS = /^(x|×|vs\.?)$/i;
+    /* "1º x 8º", "2ª melhor campanha", "Vencedores das semis": confronto ainda não definido */
+    function teamOrTbd(s) { s = cell(s); return !s || /^\d+\s*[ºª°](\s|$)/.test(s) || /melhor campanha|colocad|vencedor/i.test(s) ? 'A definir' : s; }
+    function looseGame(c) {
+      var lim = c.length, i, k = -1, home = '', away = '';
+      Object.keys(detCols).forEach(function (j) { lim = Math.min(lim, +j); });
+      for (i = 1; i < lim - 1; i++) if (XS.test(cell(c[i])) && cell(c[i - 1]) && cell(c[i + 1]) && !XS.test(cell(c[i - 1])) && !XS.test(cell(c[i + 1]))) { k = i; home = c[i - 1]; away = c[i + 1]; break; }
+      if (k < 0) for (i = 0; i < lim; i++) { var mm = String(cell(c[i])).match(/^(.+?)\s+(?:x|×|vs\.?)\s+(.+)$/i); if (mm) { k = i; home = mm[1]; away = mm[2]; break; } }
+      if (k < 0 && ctxFase && parseDate(c[0], opts.year)) for (i = 1; i < lim; i++) {
+        var s = cell(c[i]); if (!s || s instanceof Date || typeof s !== 'string' || /^(seg|ter|qua|qui|sex|sab|dom)/.test(norm(s)) || /^\d{1,2}\s*[:h]\s*\d{2}$/.test(s)) continue;
+        k = i; break;
+      }
+      if (k < 0) return null;
+      home = teamOrTbd(home); away = teamOrTbd(away);
+      var dv = null, tv = '';
+      for (i = 0; i < k; i++) {
+        var v = c[i];
+        if (dv == null && parseDate(v, opts.year)) { dv = v; continue; }
+        if (!tv && ((typeof v === 'number' && v > 0 && v < 1) || /^\d{1,2}\s*[:h]\s*\d{2}$/i.test(cell(v)))) tv = v;
+      }
+      if (dv == null) return null;
+      var dets = Object.keys(detCols).filter(function (j) { return +j > k && /^(x|✓|✔|sim)$/i.test(cell(c[j])); }).map(function (j) { return detCols[j]; });
+      var map = { comp: ctxComp, fase: ctxFase, data: dv, hora: tv, mand: home, visit: away, det: dets.join(', ') };
+      return rowFromCells(function (key) { return map[key] == null ? '' : map[key]; }, opts);
+    }
+    function sectionTitle(c, t) {
+      var cp = compOf(t); if (cp === 'P' || cp === 'C') ctxComp = cp === 'P' ? 'Paulistão' : 'Copinha';
+      var f = norm(t.split(/\s+[·•|]\s+/)[0]), m = f.match(/(\d+)\s*[ªaº°o]?\s*rodada|rodada\s*(\d+)/), fase = '';
+      if (m) fase = 'Rodada ' + (m[1] || m[2]);
+      else if (/^quartas/.test(f)) fase = 'Quartas';
+      else if (/^semi/.test(f)) fase = 'Semifinal';
+      else if (/^(grande )?fina(l|is)\b/.test(f)) fase = 'Final';
+      if (!fase) return;
+      ctxFase = fase; detCols = {};
+      for (var i = 1; i < c.length; i++) { var n = cell(c[i]); if (n && typeof n === 'string' && !/^obs/i.test(norm(n))) detCols[i] = n; }
+    }
     matrix.forEach(function (c) {
       if (!c || !c.length) return;
       var hm = headerMap(c);
-      if (hm) { idx = hm; sede = ''; return; }
+      if (hm) { idx = hm; sede = ''; ctxFase = ''; detCols = {}; return; }
       var r = rowFromCells(function (k) { return idx[k] == null ? '' : c[idx[k]]; }, opts);
+      if (!r) r = looseGame(c);
       if (r === 'X') { other++; return; }
       if (!r) {
         var t = c.join(' ').trim(); if (!t) return;
+        sectionTitle(c, t);
         /* linha de grupo com a sede ("Grupo 1 - Sede: Jaú/SP"): vale para os jogos abaixo dela */
         var ms = t.match(/\bsede\s*[:\-–]\s*(.+)$/i);
         if (ms) sede = cleanCity(ms[1].split(/\s+[-–|]\s+|[(;]/)[0]);
@@ -915,10 +957,13 @@ var Engine = (function () {
       seen[cand.uid] = 1;
       var mud = [];
       if (rg.detentores.length && norm((cand.detentores || []).join(',')) !== norm(rg.detentores.join(','))) { mud.push('detentores ' + ((cand.detentores || []).join(', ') || '—') + ' → ' + rg.detentores.join(', ')); cand.detentores = rg.detentores.slice(); }
+      /* mudou de cidade e a tabela não traz estádio: o estádio antigo era da outra cidade, então sai */
+      var cityChanged = !!rg.city && norm(rg.city) !== norm(cand.city);
       CMP.forEach(function (c) {
         var k = c[0], nv = rg[k];
         if (k === 'status' && !nv) return;
-        if ((k === 'stadium' || k === 'time' || k === 'city') && !nv) return;
+        if (k === 'stadium' && !nv && cityChanged) nv = '';
+        else if ((k === 'stadium' || k === 'time' || k === 'city') && !nv) return;
         if (norm(cand[k]) !== norm(nv)) { mud.push(c[1] + ' ' + fmtVal(k, cand[k]) + ' → ' + fmtVal(k, nv)); cand[k] = nv; }
       });
       if (mud.length) {
