@@ -766,19 +766,35 @@ var Engine = (function () {
         if (ALIASES[k].indexOf(low[i]) >= 0 || ALIASES[k].indexOf(low[i].replace(/ \/ /g, '/')) >= 0) { if (idx[k] == null) { idx[k] = i; hits++; } break; }
       }
     });
+    /* cabeçalhos de cidade com variação: "Cidade/UF", "Cidade - SP", "Município (UF)", "Sede", "Praça" */
+    if (idx.cidade == null) {
+      var used = {}; Object.keys(idx).forEach(function (k) { used[idx[k]] = 1; });
+      for (var j = 0; j < low.length; j++) {
+        if (used[j]) continue;
+        if (/^(cidade|municipio)\b/.test(low[j]) || /^(sede|praca|cidade sede|local do jogo|local da partida)$/.test(low[j])) { idx.cidade = j; hits++; break; }
+      }
+    }
     return hits >= 3 && (idx.data != null) ? idx : null;
   }
   function matrixToRows(matrix, opts) {
     opts = opts || {};
     var idx = { comp: 0, fase: 1, dia: 2, data: 3, hora: 4, cidade: 5, estadio: 6, mand: 7, visit: 8 };
-    var rows = [], ignored = [], other = 0;
+    var rows = [], ignored = [], other = 0, sede = '';
     matrix.forEach(function (c) {
       if (!c || !c.length) return;
       var hm = headerMap(c);
-      if (hm) { idx = hm; return; }
+      if (hm) { idx = hm; sede = ''; return; }
       var r = rowFromCells(function (k) { return idx[k] == null ? '' : c[idx[k]]; }, opts);
       if (r === 'X') { other++; return; }
-      if (!r) { var t = c.join(' ').trim(); if (t) ignored.push(t.slice(0, 90)); return; }
+      if (!r) {
+        var t = c.join(' ').trim(); if (!t) return;
+        /* linha de grupo com a sede ("Grupo 1 - Sede: Jaú/SP"): vale para os jogos abaixo dela */
+        var ms = t.match(/\bsede\s*[:\-–]\s*(.+)$/i);
+        if (ms) sede = cleanCity(ms[1].split(/\s+[-–|]\s+|[(;]/)[0]);
+        else if (/^grupo\b/i.test(t)) sede = '';
+        ignored.push(t.slice(0, 90)); return;
+      }
+      if (!r.city && sede) r.city = sede;
       rows.push(r);
     });
     return { rows: rows, ignored: ignored, otherComps: other };
@@ -800,11 +816,34 @@ var Engine = (function () {
       var p = jogo.split(/\s+(?:x|X|vs\.?|versus|×)\s+/);
       if (p.length === 2) { home = p[0].trim(); away = p[1].trim(); }
     }
+    var city = cleanCity(get('cidade')), stadium = String(get('estadio') == null ? '' : get('estadio')).trim();
+    if (!city && stadium) { var sc = splitStadiumCity(stadium); if (sc) { city = sc.city; stadium = sc.stadium; } }
+    /* "São Paulo (Nacional)": cidade São Paulo, e o que está entre parênteses é o estádio */
+    var mp = city.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+    if (mp) { city = mp[1].trim(); if (!stadium) stadium = mp[2].trim(); }
     return {
       comp: comp, fase: String(get('fase') || '').trim(), date: date, time: parseTime(get('hora')),
-      city: String(get('cidade') || '').trim(), stadium: String(get('estadio') || '').trim(),
+      city: city, stadium: stadium,
       home: home || 'A definir', away: away || 'A definir', status: normStatus(get('status')), det: splitList(get('det'))
     };
+  }
+  /* "Barueri/SP", "Barueri - SP", "Barueri (SP)" → "Barueri" */
+  function cleanCity(v) {
+    return String(v == null ? '' : v).replace(/\s*(?:[\/\-–,]\s*|\(\s*)(?:SP|RJ|MG|PR|SC|RS|GO|DF|BA|PE|CE|ES|MT|MS|AM|PA)\s*\)?\s*$/i, '').trim();
+  }
+  /* Cidade junto do estádio: "Arena Barueri - Barueri/SP", "Nicolau Alayon (São Paulo)", "Vila Belmiro, Santos/SP" */
+  function splitStadiumCity(s) {
+    var m = s.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+    if (m && cleanCity(m[2]).length > 2) return { stadium: m[1].trim(), city: cleanCity(m[2]) };
+    var parts = s.split(/\s+[-–—|]\s+/);
+    if (parts.length >= 2) {
+      if (/^[A-Z]{2}$/i.test(parts[parts.length - 1].trim()) && parts.length >= 3) parts.pop();
+      var c = cleanCity(parts.pop());
+      if (c.length > 2 && !/^(estadio|arena|prefeito|pref|dr|prof|municipal|campo|ct)\b/.test(norm(c))) return { stadium: parts.join(' - ').trim(), city: c };
+    }
+    m = s.match(/^(.+),\s*([^,]+?)\s*[\/\-–]\s*[A-Z]{2}\s*$/);
+    if (m) return { stadium: m[1].trim(), city: m[2].trim() };
+    return null;
   }
   function normStatus(s) {
     var n = norm(s);
@@ -2638,13 +2677,18 @@ function inlineGame(e){
 function importOpts(){return {year:+$('year').value||S.prem.ano,defaultComp:$('defComp').value||null};}
 function mandoMap(){var m={};String(S.prem.mandos||'').split('\n').forEach(function(l){var i=l.indexOf(':');if(i<0)return;var t=l.slice(0,i).trim(),r=l.slice(i+1).split('|');if(!t)return;m[Engine.norm(t)]={city:(r[0]||'').trim(),stadium:(r[1]||'').trim()};});return m;}
 function fillMando(rows){var m=mandoMap(),n=0;rows.forEach(function(r){if(r.comp!=='P'||r.city)return;var x=m[Engine.norm(r.home)];if(!x||!x.city)return;r.city=x.city;if(!r.stadium)r.stadium=x.stadium;n++;});return n;}
+/* Jogo sem cidade, mas num estádio que já apareceu com cidade em outro jogo: usa a mesma cidade. */
+function fillByStadium(rows){var m={},n=0;S.games.concat(rows).forEach(function(g){if(g.city&&g.stadium)m[Engine.norm(g.stadium)]=g.city;});rows.forEach(function(r){if(r.city||!r.stadium)return;var c=m[Engine.norm(r.stadium)];if(c){r.city=c;n++;}});return n;}
 function showPreview(parsed,origin){
   var nFill=fillMando(parsed.rows);if(nFill)origin+=', '+nFill+' cidades preenchidas pelo mando';
+  var nEst=fillByStadium(parsed.rows);if(nEst)origin+=', '+nEst+' cidades preenchidas pelo estádio';
   if(!parsed.rows.length){$('preview').innerHTML='<div class="msg err" style="margin-top:12px">Nenhum jogo de Copinha ou Paulistão encontrado'+(parsed.ignored.length?' ('+parsed.ignored.length+' linhas sem data reconhecível)':'')+'. Confira se há colunas de data e de times, ou escolha o campeonato padrão acima.</div>';pending=null;return;}
   var m=Engine.merge(S.games,parsed.rows,{stamp:today()});pending=m;
   var r=m.report,byUid={};m.games.forEach(function(g){byUid[g.uid]=g;});
-  function gl(uid,extra){var g=byUid[uid]||S.games.filter(function(x){return x.uid===uid;})[0];return '<div><span class="d">'+dlabel(g.date)+' '+(g.time||'')+'</span>'+compName(g.comp)+', '+esc(g.home)+' x '+esc(g.away)+(extra?' <span style="color:var(--muted)">('+esc(extra)+')</span>':'')+'</div>';}
+  function gl(uid,extra){var g=byUid[uid]||S.games.filter(function(x){return x.uid===uid;})[0];return '<div><span class="d">'+dlabel(g.date)+' '+(g.time||'')+'</span>'+compName(g.comp)+', '+esc(g.home)+' x '+esc(g.away)+', '+(g.city?esc(g.city):'<b>sem cidade</b>')+(extra?' <span style="color:var(--muted)">('+esc(extra)+')</span>':'')+'</div>';}
   var h='<div class="panel diff" style="margin-top:14px"><h3>Conferir antes de aplicar ('+esc(origin)+')</h3><div class="row"><span><b>'+r.novos.length+'</b>novos</span><span><b>'+r.alterados.length+'</b>alterados</span><span><b>'+r.definidos.length+'</b>previsões definidas</span><span><b>'+r.iguais+'</b>sem mudança</span><span><b>'+r.ausentes.length+'</b>fora da tabela nova</span>'+(parsed.otherComps?'<span><b>'+parsed.otherComps+'</b>de outros campeonatos, ignorados</span>':'')+'</div>';
+  var semC=parsed.rows.filter(function(x){return !x.city;}).length;
+  if(semC)h+='<div class="msg err" style="margin-top:10px">'+semC+' jogo'+(semC>1?'s':'')+' da tabela vie'+(semC>1?'ram':'io')+' sem cidade. Confira se a tabela tem uma coluna de cidade, ou complete a lista “Cidade e estádio pelo mando”. Jogos já existentes mantêm a cidade que tinham.</div>';
   if(r.alterados.length)h+='<h3>Alterados</h3><div class="list">'+r.alterados.map(function(a){return gl(a.uid,a.mud.join(', '));}).join('')+'</div>';
   if(r.definidos.length)h+='<h3>Previsões que viram jogo definido</h3><div class="list">'+r.definidos.map(function(u){return gl(u);}).join('')+'</div>';
   if(r.novos.length)h+='<h3>Novos</h3><div class="list">'+r.novos.map(function(u){return gl(u);}).join('')+'</div>';
@@ -2681,7 +2725,7 @@ function runAI(){
   var o=importOpts();
   var prompt='Extraia todos os jogos de futebol desta tabela'+(img?' (na imagem anexada)':'')+'. Ano padrão quando a data não tiver ano: '+o.year+'. '+
     'Responda somente com um array JSON; cada item: {"campeonato": "Copinha" | "Paulistão" | outro nome, "fase": texto da fase ou rodada, "data": "DD/MM/AAAA", "hora": "HH:MM" ou "", "cidade": texto, "estadio": texto, "mandante": texto, "visitante": texto, "status": texto ou "", "detentores": texto com os detentores separados por vírgula, usando quando possível estes nomes: Copinha '+detCat('C').join(', ')+'; Paulistão '+detCat('P').join(', ')+', ou ""}. '+
-    'Copa São Paulo de Futebol Júnior é "Copinha"; Campeonato Paulista Série A1 é "Paulistão". Confronto ainda não definido usa "A definir". Não invente jogos nem dados ausentes: se a tabela não trouxer cidade ou estádio, deixe vazio (a ferramenta preenche pelo mando).'+
+    'Copa São Paulo de Futebol Júnior é "Copinha"; Campeonato Paulista Série A1 é "Paulistão". Confronto ainda não definido usa "A definir". Não invente jogos nem dados ausentes. A cidade pode vir numa coluna própria, junto do estádio (ex.: "Arena Barueri - Barueri/SP": cidade "Barueri", estádio "Arena Barueri") ou no título do grupo ou da sede (ex.: "Grupo 3 - Sede: Jaú"): nesses casos, preencha "cidade" sem a sigla do estado. Só deixe vazio se a tabela não trouxer a cidade em lugar nenhum (a ferramenta preenche pelo mando).'+
     (o.defaultComp?' Se o campeonato não estiver indicado, use "'+compName(o.defaultComp)+'".':'')+
     (txt?'\n\nTabela:\n'+txt.slice(0,60000):'');
   aiCtl=new AbortController();$('btnAi').disabled=true;$('btnAiStop').classList.remove('hide');$('aiMsg').textContent='O Claude está lendo a tabela. Isso pode levar até um minuto.';
