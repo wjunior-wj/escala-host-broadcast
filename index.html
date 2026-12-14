@@ -2151,7 +2151,7 @@ var SH={db:null,user:null,on:false,ro:false,stale:false,applying:false,last:{},l
 function stable(o){if(Array.isArray(o))return '['+o.map(stable).join(',')+']';if(o&&typeof o==='object'){return '{'+Object.keys(o).sort().filter(function(k){return o[k]!==undefined;}).map(function(k){return JSON.stringify(k)+':'+stable(o[k]);}).join(',')+'}';}return JSON.stringify(o===undefined?null:o);}
 var GAME_FIELDS=['uid','comp','fase','date','time','city','stadium','home','away','status','g4Mode','qtd','hist','detentores','origem','importancia','contLocal','dataProv'];
 function stripGame(g){var o={};GAME_FIELDS.forEach(function(f){if(g[f]!==undefined)o[f]=g[f];});return o;}
-var CODE_VERSION=20261214.1;
+var CODE_VERSION=20261214.2;
 function shParts(){return {config:{prem:S.prem},people:{people:S.people},state:{fixed:S.fixed||{},frozen:S.frozen||{},pendente:!!S.pendente,pendenteComp:S.pendenteComp||{},v3:S.v3||0,lk2:1},applied:{json:S.appliedJSON||''}};}
 function kid(k){return k.replace(/\|/g,'~');}function unkid(k){return k.replace(/~/g,'|');}
 var KEYED={locks:function(){return S.locks||(S.locks={});},confirm:function(){return S.confirm||(S.confirm={});}};
@@ -2873,7 +2873,7 @@ function brl(n){return 'R$ '+Number(n).toLocaleString('pt-BR',{minimumFractionDi
 function setNonEngine(fn){fn(S);try{if(S.appliedJSON){var A=JSON.parse(S.appliedJSON);fn(A);S.appliedJSON=JSON.stringify(A);}}catch(_){}}
 function cacheCol(g){return g.comp==='C'?'C':(g.g4?'P12':'P3');}
 function cacheOf(p,s){var row=s.role==='campo'&&p.local?'local':s.role,t=((S.prem.cache||{})[cacheCol(s.game)]||{})[row];return t==null||t===''?null:+t;}
-function fixoList(p){return String(p.fixo||'').split(/[;+]/).map(function(x){x=x.trim().replace(/^r\$\s*/i,'');if(!x)return NaN;if(/,\d{1,2}$/.test(x)&&x.indexOf('.')>=0)x=x.replace(/\./g,'');x=x.replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');var v=+x;return v>0&&v<100?v*1000:v;}).filter(function(x){return !isNaN(x)&&x>0;});}
+function fixoList(p){return String(p.fixo||'').split(/[;+]/).map(function(x){x=x.trim().replace(/^r\$\s*/i,'');if(!x)return NaN;if(/,\d{1,2}$/.test(x)&&x.indexOf('.')>=0)x=x.replace(/\./g,'');x=x.replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');var v=+x;return v>0&&v<100?v*1000:v;}).filter(function(x){return !isNaN(x)&&x>=0;});}
 function personItems(p){return result.slots.filter(function(s){return result.assign[s.key]===p.nome&&!result.gapSet[s.key];}).sort(function(a,b){return a.game.date<b.game.date?-1:a.game.date>b.game.date?1:a.game.start-b.game.start;});}
 function itemStatus(s){var c=confState(s);return !c?'pend':c.st==='conf'?'conf':'chg';}
 var ST_TXT={pend:'Pendente de confirmação',conf:'Confirmada',chg:'Alterada após a confirmação'};
@@ -3540,6 +3540,7 @@ if(!S.prem.migValores1){S.prem.migValores1=1;setNonEngine(function(o){
   var FX={'Everton Geniseli':'4500','Ana Fernandes':'4500','Felipe Mazmanian':'4500','André Galindo':'4500; 2500','Douglas Vieira':'4500; 2500','Virgilio Dias':'4500','Conrado Ferrato':'4500; 2500'};
   (o.people||[]).forEach(function(p){if(FX[p.nome]&&!p.fixo)p.fixo=FX[p.nome];});
 });}
+if(!S.prem.migValores2){S.prem.migValores2=1;setNonEngine(function(o){o.prem.migValores2=1;(o.people||[]).forEach(function(p){if(p.nome==='Virgilio Dias')p.fixo='4500; 0';});});}
 if(!S.prem.migRegras6){S.prem.migRegras6=1;(function(){
   var P=S.prem;P.regras=P.regras||[];
   S.people.forEach(function(p){if(['Marcelo Silva','Marcelo Gabrielli'].indexOf(p.nome)>=0)p.descansoMin=2;});
