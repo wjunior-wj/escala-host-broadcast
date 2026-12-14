@@ -2878,9 +2878,9 @@ function personItems(p){return result.slots.filter(function(s){return result.ass
 function itemStatus(s){var c=confState(s);return !c?'pend':c.st==='conf'?'conf':'chg';}
 var ST_TXT={pend:'Pendente de confirmação',conf:'Confirmada',chg:'Alterada após a confirmação'};
 function valorPessoa(p){var it=personItems(p),fx=fixoList(p),o={fixo:fx.length>0,byKey:{},total:0,conf:0,pend:0,semTab:0,texto:'',curto:''};
-  if(o.fixo){var ms=[];it.forEach(function(s){var m=s.game.date.slice(0,7);if(ms.indexOf(m)<0)ms.push(m);});ms.sort();
+  if(o.fixo){var ms=[];it.forEach(function(s){var m=s.game.date.slice(0,7);if(m.slice(5)==='03')m=m.slice(0,5)+'02';if(ms.indexOf(m)<0)ms.push(m);});ms.sort();
     if(!ms.length){o.texto='Fixo mensal: '+fx.map(brl).join(' no 1º mês, ')+(fx.length>1?' no 2º mês':'')+'. Cachê por jogo não se aplica.';o.curto='Fixo: '+fx.map(brl).join(' + ');return o;}
-    var parts=ms.map(function(m,i){var v=fx[Math.min(i,fx.length-1)];o.total+=v;return MESES[+m.slice(5)-1]+'/'+m.slice(0,4)+': '+brl(v);});
+    var parts=ms.map(function(m,i){var v=fx[Math.min(i,fx.length-1)];o.total+=v;return (m.slice(5)==='02'?'fev e mar':MESES[+m.slice(5)-1])+'/'+m.slice(0,4)+': '+brl(v);});
     o.texto='Fixo mensal, cachê por jogo não se aplica. '+parts.join(' · ')+(ms.length>1?' · total '+brl(o.total):'')+'.';o.curto='Fixo: '+parts.join(' · ');return o;}
   it.forEach(function(s){var v=cacheOf(p,s);o.byKey[s.key]=v;if(v==null){o.semTab++;return;}o.total+=v;if(itemStatus(s)==='conf')o.conf+=v;else o.pend+=v;});
   if(!it.length){o.texto='Sem escalas no momento.';return o;}
