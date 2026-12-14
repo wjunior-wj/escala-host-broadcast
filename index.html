@@ -526,6 +526,19 @@ table.cache input{width:110px}
     <button class="btn primary" id="sClose">Fechar</button>
   </div>
 </dialog>
+<dialog id="dlgEnvio" class="wide">
+  <div class="dlg-h"><b id="evTitle">Preparar envio</b><div>Marque o que vai para a pessoa. O que ficar desmarcado é interno: aparece só aqui na ferramenta. A escolha fica salva para os próximos envios.</div></div>
+  <div class="dlg-b">
+    <h3 style="margin-top:0">Combinados e regras</h3>
+    <div id="evList"></div>
+    <h3>Opções</h3>
+    <label class="pfrow"><input type="checkbox" id="evVal" checked> Incluir valores (fixo ou cachês)</label>
+    <label class="pfrow"><input type="checkbox" id="evComb"> No WhatsApp, incluir os combinados marcados</label>
+    <h3>Prévia do WhatsApp</h3>
+    <pre id="evWa" style="white-space:pre-wrap;background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:10px;font-family:var(--body);font-size:13px;max-height:260px;overflow:auto"></pre>
+  </div>
+  <div class="dlg-f"><button class="btn" id="evPdf">Gerar PDF</button><button class="btn" id="evCopy">Copiar para WhatsApp</button><button class="btn primary" id="evClose">Fechar</button></div>
+</dialog>
 <dialog id="dlgPerson" class="wide">
   <div class="dlg-h"><b id="fpTitle">Pessoa</b><div id="fpSub"></div></div>
   <div class="dlg-b">
@@ -539,7 +552,7 @@ table.cache input{width:110px}
     <div class="fp" id="fpForm"></div>
     <div id="fpInfo"></div>
   </div>
-  <div class="dlg-f"><button class="btn danger" id="fpDel">Remover pessoa</button><button class="btn" id="fpPdf">Gerar PDF</button><button class="btn" id="fpSee">Ver na escala</button><button class="btn primary" id="fpClose">Fechar</button></div>
+  <div class="dlg-f"><button class="btn danger" id="fpDel">Remover pessoa</button><button class="btn" id="fpPdf">Preparar envio</button><button class="btn" id="fpSee">Ver na escala</button><button class="btn primary" id="fpClose">Fechar</button></div>
 </dialog>
 <dialog id="dlgZero">
   <div class="dlg-h"><b>Zerar escala</b><div>Tira todas as pessoas das vagas do campeonato escolhido. As vagas ficam “a escalar” até você montar a escala de novo.</div></div>
@@ -2151,7 +2164,7 @@ var SH={db:null,user:null,on:false,ro:false,stale:false,applying:false,last:{},l
 function stable(o){if(Array.isArray(o))return '['+o.map(stable).join(',')+']';if(o&&typeof o==='object'){return '{'+Object.keys(o).sort().filter(function(k){return o[k]!==undefined;}).map(function(k){return JSON.stringify(k)+':'+stable(o[k]);}).join(',')+'}';}return JSON.stringify(o===undefined?null:o);}
 var GAME_FIELDS=['uid','comp','fase','date','time','city','stadium','home','away','status','g4Mode','qtd','hist','detentores','origem','importancia','contLocal','dataProv'];
 function stripGame(g){var o={};GAME_FIELDS.forEach(function(f){if(g[f]!==undefined)o[f]=g[f];});return o;}
-var CODE_VERSION=20261214.2;
+var CODE_VERSION=20261214.3;
 function shParts(){return {config:{prem:S.prem},people:{people:S.people},state:{fixed:S.fixed||{},frozen:S.frozen||{},pendente:!!S.pendente,pendenteComp:S.pendenteComp||{},v3:S.v3||0,lk2:1},applied:{json:S.appliedJSON||''}};}
 function kid(k){return k.replace(/\|/g,'~');}function unkid(k){return k.replace(/~/g,'|');}
 var KEYED={locks:function(){return S.locks||(S.locks={});},confirm:function(){return S.confirm||(S.confirm={});}};
@@ -2835,14 +2848,18 @@ $('fpPlans').addEventListener('change',function(e){var r=e.target.closest('[data
 var FUNC_LONG={'P-coord':'Coordenação UM no Paulistão','P-prod':'Produção UM no Paulistão','P-campo':'Produção de campo no Paulistão','C-coord':'Coordenação UM na Copinha','C-prod':'Produção UM na Copinha','C-campo':'Produção de campo na Copinha','base-P':'Base no Paulistão','base-C':'Base na Copinha','conteudo':'Coordenação de conteúdo','exec':'Produção executiva'};
 function funcText(p){var f=(p.funcoes||[]).map(function(x){return FUNC_LONG[x]||x;});return f.length?f.join(', '):'sem função';}
 function regText(p){var c=p.regiaoC||'—',q=p.regiaoP||'—';return c===q?'região '+c:'região '+c+' na Copinha, '+q+' no Paulistão';}
-function personSentences(p){var out=[],N=Engine.norm(p.nome);if(!N)return out;
-  function add(t){if(t)out.push(t);}
+var RULE_PUB={cota:1,ordem:1,soEm:1,folga:1};
+function personSentences(p){return personSentencesK(p).map(function(x){return x.t;});}
+function envioOn(p,x){var e=p.envio||{};return e[x.t]!=null?!!e[x.t]:x.pub;}
+function pubSentences(p){return personSentencesK(p).filter(function(x){return envioOn(p,x);}).map(function(x){return x.t;});}
+function personSentencesK(p){var out=[],N=Engine.norm(p.nome);if(!N)return out;
+  function add(t,pub){if(t)out.push({t:t,pub:!!pub});}
   (S.prem.regras||[]).forEach(function(r){if(r.ativo===false)return;var mine=r.pessoa===p.nome||Engine.splitList(r.pessoas).map(Engine.norm).indexOf(N)>=0;
     if(!mine&&r.tipo==='folga'){var isB=(p.funcoes||[]).some(function(x){return x.indexOf('base')===0;});mine=((r.funcao||'base')==='base')===isB&&(p.funcoes||[]).length>0;}
-    if(mine)add(Engine.ruleText(r));});
+    if(mine)add(Engine.ruleText(r),RULE_PUB[r.tipo]);});
   PLAN_FIELDS.forEach(function(f){var v=pfValue(f,p.nome);if(v!=null)add(pfText(f,v));});
-  (p.indisp||[]).forEach(function(x){add('Indisponível: '+availText(x));});
-  if(p.clubeFixo)add('Produção de campo fixa do '+p.clubeFixo);
+  (p.indisp||[]).forEach(function(x){add('Indisponível: '+availText(x),1);});
+  if(p.clubeFixo)add('Produção de campo fixa do '+p.clubeFixo,1);
   if(p.prioridades)add('Prioridades no Paulistão: '+p.prioridades);
   if(p.detPref)add('Detentores preferidos: '+p.detPref);
   if(p.detBloq)add('Não trabalha com os detentores: '+p.detBloq);
@@ -2850,18 +2867,18 @@ function personSentences(p){var out=[],N=Engine.norm(p.nome);if(!N)return out;
   if(p.parceiroC)add('Faz dupla com '+p.parceiroC+' na Copinha');
   if(p.local)add('Profissional local');
   if(p.evitar)add('Não fica no mesmo jogo que '+p.evitar);
-  if(p.dobra)add('Pode dobrar (2 externas no dia)'+(p.dobraRodadas?' nas rodadas '+p.dobraRodadas+' do Paulistão':''));
-  if(p.metaP!==''&&p.metaP!=null)add('Meta: '+p.metaP+' jogos no Paulistão');
-  if(p.metaC!==''&&p.metaC!=null)add('Meta: '+p.metaC+' jogos na Copinha');
-  if(p.semanaExt!==''&&p.semanaExt!=null)add('Externa: até '+p.semanaExt+' dias por semana');
-  if(p.semanaBase!==''&&p.semanaBase!=null)add('Base: até '+p.semanaBase+' dias por semana');
-  if(p.baseCap!==''&&p.baseCap!=null)add('Base: até '+p.baseCap+' jogos por dia');
+  if(p.dobra)add('Pode dobrar (2 externas no dia)'+(p.dobraRodadas?' nas rodadas '+p.dobraRodadas+' do Paulistão':''),1);
+  if(p.metaP!==''&&p.metaP!=null)add('Meta: '+p.metaP+' jogos no Paulistão',1);
+  if(p.metaC!==''&&p.metaC!=null)add('Meta: '+p.metaC+' jogos na Copinha',1);
+  if(p.semanaExt!==''&&p.semanaExt!=null)add('Externa: até '+p.semanaExt+' dias por semana',1);
+  if(p.semanaBase!==''&&p.semanaBase!=null)add('Base: até '+p.semanaBase+' dias por semana',1);
+  if(p.baseCap!==''&&p.baseCap!=null)add('Base: até '+p.baseCap+' jogos por dia',1);
   if(p.descansoMin!==''&&p.descansoMin!=null)add('Descanso mínimo de '+p.descansoMin+'h entre um dia e outro');
-  if(p.copinhaAte!==''&&p.copinhaAte!=null)add('Copinha até a fase: '+Engine.C_PHASES[+p.copinhaAte]);
+  if(p.copinhaAte!==''&&p.copinhaAte!=null)add('Copinha até a fase: '+Engine.C_PHASES[+p.copinhaAte],1);
   if(p.prioCopinha)add('Prioriza a Copinha');
   if(p.alternativa)add('Marcada como alternativa');
   if(p.standby)add('Standby (só escala manual) '+({P:'no Paulistão',C:'na Copinha',todos:'nos dois campeonatos'}[p.standby]||''));
-  String(S.prem.escalasDefinidas||'').split('\n').forEach(function(l){var pt=l.split('|').map(function(x){return x.trim();});if(pt.length>=3&&Engine.norm(pt[pt.length-1])===N)add('Escala definida no planejamento: '+pt.slice(0,-1).join(' | '));});
+  String(S.prem.escalasDefinidas||'').split('\n').forEach(function(l){var pt=l.split('|').map(function(x){return x.trim();});if(pt.length>=3&&Engine.norm(pt[pt.length-1])===N)add('Escala definida no planejamento: '+pt.slice(0,-1).join(' | '),1);});
   if(p.obs)add('Observação: '+p.obs);
   return out;}
 
@@ -2893,7 +2910,7 @@ $('cacheTable').addEventListener('change',function(e){var k=e.target.dataset.cac
 function renderFichaSum(){var p=S.people[fpIdx];if(!p)return;var sn=personSentences(p),v=valorPessoa(p),it=personItems(p),nc=it.filter(function(s){return itemStatus(s)==='conf';}).length;
   $('fpSum').innerHTML='<div class="note" style="margin:0 0 4px">'+esc(funcText(p))+' · '+esc(regText(p))+'</div>'+
     '<div><b>Escalas:</b> '+it.length+' ('+nc+' confirmadas, '+(it.length-nc)+' pendentes de confirmação)</div><div><b>Valores:</b> '+esc(v.texto)+'</div>'+
-    '<div style="margin-top:6px"><b>Combinados e regras</b></div>'+(sn.length?'<ul>'+sn.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>':'<div class="note" style="margin:0">Nenhum combinado específico.</div>');}
+    '<div style="margin-top:6px"><b>Combinados e regras</b> <span class="note">(“interno” = não vai no PDF nem no WhatsApp; ajuste em Preparar envio)</span></div>'+(sn.length?'<ul>'+personSentencesK(p).map(function(x){return '<li>'+esc(x.t)+(envioOn(p,x)?'':' <span class="tag st">interno</span>')+'</li>';}).join('')+'</ul>':'<div class="note" style="margin:0">Nenhum combinado específico.</div>');}
 
 /* cards na aba Pessoas */
 function renderPeople(){var q=Engine.norm($('pSearch').value),lastG=-1,html='';
@@ -2905,21 +2922,21 @@ function renderPeople(){var q=Engine.norm($('pSearch').value),lastG=-1,html='';
       '<div class="pc-n">'+it.length+' escala'+(it.length===1?'':'s')+(it.length?' ('+nC+' Copinha, '+(it.length-nC)+' Paulistão) · '+nc+' confirmada'+(nc===1?'':'s')+', '+(it.length-nc)+' pendente'+(it.length-nc===1?'':'s'):'')+'</div>'+
       (v.curto?'<div class="pc-n">'+esc(v.curto)+'</div>':'')+
       (sn.length?'<ul class="pc-r">'+sn.slice(0,5).map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>'+(sn.length>5?'<div class="pc-n">+ '+(sn.length-5)+' combinado'+(sn.length-5>1?'s':'')+'</div>':''):'<div class="pc-n" style="flex:1">Sem combinados específicos.</div>')+
-      '<div class="row" style="margin:8px 0 0"><button class="btn small" data-person="'+esc(p.nome)+'">Abrir</button><button class="btn small" data-pdf="'+i+'">PDF</button></div></div>';});
+      '<div class="row" style="margin:8px 0 0"><button class="btn small" data-person="'+esc(p.nome)+'">Abrir</button><button class="btn small" data-pdf="'+i+'">Enviar (PDF ou WhatsApp)</button></div></div>';});
   if(lastG!==-1)html+='</div>';
   $('peopleCards').innerHTML=html||'<p class="note">Ninguém encontrado.</p>';}
-$('peopleCards').addEventListener('click',function(e){var b=e.target.closest('[data-pdf]');if(b){personPdf(S.people[+b.dataset.pdf]);return;}var a=e.target.closest('[data-person]');if(a)openFicha(a.dataset.person);});
-$('fpPdf').addEventListener('click',function(){if(S.people[fpIdx])personPdf(S.people[fpIdx]);});
+$('peopleCards').addEventListener('click',function(e){var b=e.target.closest('[data-pdf]');if(b){openEnvio(+b.dataset.pdf);return;}var a=e.target.closest('[data-person]');if(a)openFicha(a.dataset.person);});
+$('fpPdf').addEventListener('click',function(){if(S.people[fpIdx])openEnvio(fpIdx);});
 $('fpDel').addEventListener('click',function(){var p=S.people[fpIdx];if(!p||!confirm('Remover '+(p.nome||'esta pessoa')+' do elenco?'))return;$('dlgPerson').close();S.people.splice(fpIdx,1);fpIdx=null;recompute();});
 
 /* PDF */
-function personPdf(p){if(!p)return;var it=personItems(p),sn=personSentences(p),v=valorPessoa(p),nc=it.filter(function(s){return itemStatus(s)==='conf';}).length;
-  var rows=it.map(function(s){var g=s.game,st=itemStatus(s),val=v.byKey[s.key];return '<tr><td>'+dow(g.date)+' '+dlabel(g.date)+'</td><td>'+esc(g.time||'')+'</td><td>'+compName(g.comp)+'</td><td>'+esc(Engine.ROLE_LABEL[s.role])+'</td><td>'+esc(g.home)+' x '+esc(g.away)+'</td><td>'+esc(g.city||'')+(g.stadium?', '+esc(g.stadium):'')+'</td><td class="'+st+'">'+ST_TXT[st]+'</td>'+(v.fixo?'':'<td class="n">'+(val==null?'—':brl(val))+'</td>')+'</tr>';}).join('');
+function personPdf(p,op){if(!p)return;op=op||{valores:true};var it=personItems(p),sn=pubSentences(p),v=valorPessoa(p),nc=it.filter(function(s){return itemStatus(s)==='conf';}).length;
+  var rows=it.map(function(s){var g=s.game,st=itemStatus(s),val=v.byKey[s.key];return '<tr><td>'+dow(g.date)+' '+dlabel(g.date)+'</td><td>'+esc(g.time||'')+'</td><td>'+compName(g.comp)+'</td><td>'+esc(Engine.ROLE_LABEL[s.role])+'</td><td>'+esc(g.home)+' x '+esc(g.away)+'</td><td>'+esc(g.city||'')+(g.stadium?', '+esc(g.stadium):'')+'</td><td class="'+st+'">'+ST_TXT[st]+'</td>'+(v.fixo||!op.valores?'':'<td class="n">'+(val==null?'—':brl(val))+'</td>')+'</tr>';}).join('');
   var t=today(),doc='<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Escala - '+esc(p.nome)+'</title><style>body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;font-size:12px}h1{font-size:20px;margin:0}h2{font-size:14px;margin:18px 0 6px;border-bottom:1px solid #999;padding-bottom:3px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f2f2f2}.n{text-align:right;white-space:nowrap}.sub{color:#555;margin-top:4px}ul{margin:0;padding-left:18px}li{margin:2px 0}.conf{color:#1a7f37;font-weight:bold}.chg{color:#b35900;font-weight:bold}.pend{color:#555}@page{margin:14mm}</style></head><body>'+
     '<h1>'+esc(p.nome)+'</h1><div class="sub">'+esc(funcText(p))+' · '+esc(regText(p))+' · gerado em '+dlabel(t)+'/'+t.slice(0,4)+'</div>'+
     '<h2>Combinados e regras</h2>'+(sn.length?'<ul>'+sn.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>':'<p>Nenhum combinado específico.</p>')+
-    '<h2>Valores</h2><p>'+esc(v.texto)+'</p>'+
-    '<h2>Escalas: '+it.length+' ('+nc+' confirmadas, '+(it.length-nc)+' pendentes de confirmação)</h2>'+(it.length?'<table><thead><tr><th>Data</th><th>Hora</th><th>Campeonato</th><th>Função</th><th>Jogo</th><th>Local</th><th>Situação</th>'+(v.fixo?'':'<th class="n">Cachê</th>')+'</tr></thead><tbody>'+rows+'</tbody></table>':'<p>Nenhuma escala no momento.</p>')+
+    (op.valores?'<h2>Valores</h2><p>'+esc(v.texto)+'</p>':'')+
+    '<h2>Escalas: '+it.length+' ('+nc+' confirmadas, '+(it.length-nc)+' pendentes de confirmação)</h2>'+(it.length?'<table><thead><tr><th>Data</th><th>Hora</th><th>Campeonato</th><th>Função</th><th>Jogo</th><th>Local</th><th>Situação</th>'+(v.fixo||!op.valores?'':'<th class="n">Cachê</th>')+'</tr></thead><tbody>'+rows+'</tbody></table>':'<p>Nenhuma escala no momento.</p>')+
     '<p class="sub">Escalas pendentes de confirmação podem mudar.</p></body></html>';
   var fr=document.createElement('iframe');fr.setAttribute('aria-hidden','true');fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
   var d=fr.contentWindow.document;d.open();d.write(doc);d.close();
@@ -2936,6 +2953,29 @@ function renderSedes(){var by={};function add(k,html){k=k.trim();if(!k)return;(b
   var ks=Object.keys(by).sort(function(a,b){return a.localeCompare(b,'pt');});
   $('sedeRules').innerHTML=ks.length?'<div class="list">'+ks.map(function(k){return '<div><b>'+esc(k)+'</b><br>'+by[k].join('<br>')+'</div>';}).join('')+'</div>':'<p class="note">Nenhuma regra cita sedes ou clubes.</p>';}
 $('sedeRules').addEventListener('click',function(e){var b=e.target.closest('[data-person]');if(b)openFicha(b.dataset.person);});
+
+
+/* ---------- Preparar envio (PDF / WhatsApp) ---------- */
+var evIdx=null;
+function openEnvio(i){evIdx=i;var p=S.people[i];if(!p)return;$('evTitle').textContent='Preparar envio: '+p.nome;renderEnvio();$('dlgEnvio').showModal();}
+function renderEnvio(){var p=S.people[evIdx];if(!p)return;var L=personSentencesK(p);
+  $('evList').innerHTML=L.length?L.map(function(x,k){return '<label class="pfrow"><input type="checkbox" data-ev="'+k+'"'+(envioOn(p,x)?' checked':'')+'> '+esc(x.t)+'</label>';}).join(''):'<p class="note" style="margin:0">Nenhum combinado para esta pessoa.</p>';
+  $('evWa').textContent=waText(p);}
+function waText(p){var it=personItems(p),first=String(p.nome).split(' ')[0],v=valorPessoa(p),val=$('evVal').checked,out=[];
+  out.push('Olá, '+first+'! Segue a proposta de escala:');
+  ['C','P'].forEach(function(c){var L=it.filter(function(s){return s.game.comp===c;});if(!L.length)return;out.push('');out.push('*'+compName(c)+'*');
+    L.forEach(function(s){var g=s.game,st=itemStatus(s),cv=v.byKey[s.key];out.push('• '+dow(g.date)+' '+dlabel(g.date)+', '+(g.time||'--:--')+' | '+Engine.ROLE_LABEL[s.role]+' | '+g.home+' x '+g.away+' ('+(g.city||'cidade a definir')+')'+(st==='conf'?' ✅':'')+(val&&!v.fixo&&cv!=null?' | '+brl(cv):''));});});
+  if(!it.length)out.push('','Ainda não há jogos na sua escala.');
+  else out.push('','Total: '+it.length+' jogo'+(it.length>1?'s':'')+'.'+(it.some(function(s){return itemStatus(s)==='conf';})?' ✅ = já confirmado.':''));
+  if(val&&v.texto&&it.length)out.push(v.fixo?v.texto:'Valor previsto: '+brl(v.total)+'.');
+  if($('evComb').checked){var sn=pubSentences(p);if(sn.length){out.push('','*Combinados*');sn.forEach(function(x){out.push('• '+x);});}}
+  out.push('','Pode confirmar se está tudo certo?');return out.join('\n');}
+$('evList').addEventListener('change',function(e){var k=e.target.dataset.ev;if(k==null)return;var p=S.people[evIdx],x=personSentencesK(p)[+k];if(!x)return;var on=e.target.checked,nm=p.nome;
+  setNonEngine(function(o){o.people.forEach(function(q){if(q.nome!==nm)return;q.envio=q.envio||{};if(on===x.pub)delete q.envio[x.t];else q.envio[x.t]=on;});});save();renderEnvio();if($('dlgPerson').open)renderFichaSum();});
+$('evVal').addEventListener('change',renderEnvio);$('evComb').addEventListener('change',renderEnvio);
+$('evPdf').addEventListener('click',function(){personPdf(S.people[evIdx],{valores:$('evVal').checked});});
+$('evCopy').addEventListener('click',function(){copyText($('evWa').textContent);});
+$('evClose').addEventListener('click',function(){$('dlgEnvio').close();});
 
 /* ---------- seletores de detentores ---------- */
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.dpick button[data-dv]');if(!b)return;e.preventDefault();var on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on?'true':'false');var pk=b.closest('.dpick');
