@@ -937,6 +937,7 @@ var Engine = (function () {
   function phaseClass(g) { return g.comp === 'C' ? 'C' + copinhaPhase(g.fase) : 'P' + paulPhase(g.fase) + (norm(g.fase).indexOf('feed') >= 0 ? 'b' : ''); }
   function matchKey(g) { return g.comp + '|' + phaseClass(g) + '|' + norm(g.home) + '|' + norm(g.away); }
   function hasTeams(g) { return !undefinedTeam(g.home) && !undefinedTeam(g.away); }
+  function semEscala(g) { return !hasTeams(g) || !String(g.city || '').trim(); }
 
   var CMP = [['date', 'data'], ['time', 'horário'], ['city', 'cidade'], ['stadium', 'estádio'], ['fase', 'fase'], ['status', 'status']];
   function fmtVal(k, v) { if (k === 'date' && v) { var p = v.split('-'); return p[2] + '/' + p[1]; } return v || '—'; }
@@ -1225,6 +1226,8 @@ var Engine = (function () {
   }
   function defaultQtd(g, P) {
     var q = { coord: 1, prod: 1, campo: 0, base: 1, conteudo: 0, exec: 0 };
+    // jogo provisório (times ainda não definidos ou sem cidade prevista): sem escala até a tabela trazer os dados
+    if (semEscala(g)) return { coord: 0, prod: 0, campo: 0, base: 0, conteudo: 0, exec: 0 };
     if (g.comp === 'P') {
       q.campo = g.g4x2 && !g.feedB && P.g4x2DoisCampo !== false ? 2 : 1;
       if (g.g4 && !g.feedB) { q.conteudo = 1; q.exec = 1; }
@@ -1409,12 +1412,12 @@ var Engine = (function () {
     function cotaKey(r, g) { if (r.escopo === 'g4' && !g.g4) return null; var pe = r.periodo || 'rodada'; if (pe === 'dia') return g.date; if (pe === 'semana') return g.week; return g.comp === 'P' && g.pPhase === 'R' ? 'r' + g.round : null; }
     function cotaN(p, r, g) { var k = cotaKey(r, g); return k == null ? null : ((st[p.nome].cota || {})[r.id + '|' + k] || 0); }
     function cotaMax(r) { return numOr(r.nMax, numOr(r.n, Infinity)); }
-    var dayPos = {}; (function () { var by = {}; games.forEach(function (g) { var k = g.date + '|' + g.comp; (by[k] = by[k] || []).push(g); }); Object.keys(by).forEach(function (k) { by[k].slice().sort(function (a, b) { return a.start - b.start; }).forEach(function (g, i) { dayPos[g.uid] = i + 1; }); }); })();
+    var dayPos = {}; (function () { var by = {}; games.forEach(function (g) { if (semEscala(g)) return; var k = g.date + '|' + g.comp; (by[k] = by[k] || []).push(g); }); Object.keys(by).forEach(function (k) { by[k].slice().sort(function (a, b) { return a.start - b.start; }).forEach(function (g, i) { dayPos[g.uid] = i + 1; }); }); })();
     function ordemHit(p, slot) { var pos = dayPos[slot.game.uid]; return rulesOf(p, 'ordem').filter(function (r) { var x = numOr(r.posDe, 1); return (r.funcao || 'base') === slot.role && ruleOn(r, slot.game) && pos >= x && pos <= Math.max(x, numOr(r.posAte, x)); })[0] || null; }
     function ordemLater(p, slot) { var g = slot.game, pos = dayPos[g.uid]; return rulesOf(p, 'ordem').some(function (r) { return (r.funcao || 'base') === slot.role && ruleOn(r, g) && numOr(r.posDe, 1) > pos; }); }
     function ultimoHit(p, slot) { return rulesOf(p, 'ultimo').some(function (r) { return ruleOn(r, slot.game) && rRole(r, slot); }); }
     var dayCnt = {};
-    function dayGames(g, lug) { var k = g.date + '|' + g.comp + '|' + lug; if (dayCnt[k] == null) dayCnt[k] = games.filter(function (x) { return x.date === g.date && x.comp === g.comp && placeMatch(lug, x); }).length; return dayCnt[k]; }
+    function dayGames(g, lug) { var k = g.date + '|' + g.comp + '|' + lug; if (dayCnt[k] == null) dayCnt[k] = games.filter(function (x) { return x.date === g.date && x.comp === g.comp && !semEscala(x) && placeMatch(lug, x); }).length; return dayCnt[k]; }
     function prefOK(r, g) {
       if (!placeMatch(r.lugares, g)) return false;
       var mn = numOr(r.diaMin, 0), mx = numOr(r.diaMax, 0); if (!mn && !mx) return true;
@@ -2113,7 +2116,7 @@ var SH={db:null,user:null,on:false,ro:false,stale:false,applying:false,last:{},l
 function stable(o){if(Array.isArray(o))return '['+o.map(stable).join(',')+']';if(o&&typeof o==='object'){return '{'+Object.keys(o).sort().filter(function(k){return o[k]!==undefined;}).map(function(k){return JSON.stringify(k)+':'+stable(o[k]);}).join(',')+'}';}return JSON.stringify(o===undefined?null:o);}
 var GAME_FIELDS=['uid','comp','fase','date','time','city','stadium','home','away','status','g4Mode','qtd','hist','detentores','origem','importancia','contLocal','dataProv'];
 function stripGame(g){var o={};GAME_FIELDS.forEach(function(f){if(g[f]!==undefined)o[f]=g[f];});return o;}
-var CODE_VERSION=20261213.6;
+var CODE_VERSION=20261213.8;
 function shParts(){return {config:{prem:S.prem},people:{people:S.people},state:{fixed:S.fixed||{},frozen:S.frozen||{},pendente:!!S.pendente,pendenteComp:S.pendenteComp||{},v3:S.v3||0,lk2:1},applied:{json:S.appliedJSON||''}};}
 function kid(k){return k.replace(/\|/g,'~');}function unkid(k){return k.replace(/~/g,'|');}
 var KEYED={locks:function(){return S.locks||(S.locks={});},confirm:function(){return S.confirm||(S.confirm={});}};
