@@ -275,6 +275,23 @@ dialog.wide{width:min(780px,96vw)}
 .rcard .empty-r{font-size:13px;color:var(--muted);margin-bottom:8px}
 .avl{font-size:14px;margin:6px 0 12px}
 .avl div{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.pgrp{margin:20px 0 8px;font-size:14px;color:var(--muted);font-weight:600}
+.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column}
+.pcard.off{opacity:.55}
+.pc-h{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.pc-f,.pc-n{font-size:12.5px;color:var(--muted);margin-top:3px}
+.pc-r{margin:6px 0 0;padding-left:18px;font-size:13px;flex:1}
+.pc-r li{margin:2px 0}
+.ro{padding:5px 0;color:var(--ink);font-size:13.5px}
+details.panel>summary{cursor:pointer;font-weight:600}
+details.panel[open]>summary{margin-bottom:8px}
+.pfrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:5px 0;font-size:13.5px}
+.pfrow input[type=text],.pfrow input[type=number],.pfrow select{border:1px solid var(--line);border-radius:5px;padding:3px 6px;background:var(--surface);color:var(--ink)}
+.pfrow input[type=number]{width:70px}
+.fpsum ul{margin:4px 0 0;padding-left:18px}
+.fpsum li{margin:2px 0}
+table.cache input{width:110px}
 .rule{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0;background:var(--surface)}
 .rule.off{opacity:.55}
 .rule-h{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
@@ -330,15 +347,14 @@ dialog.wide{width:min(780px,96vw)}
       <button class="btn primary hide" id="btnChat">Assistente</button>
     </div>
     <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="escala" aria-selected="true">Escala</button>
-      <button role="tab" data-tab="resumo" aria-selected="false">Resumo <span class="badge" id="gapBadge">0</span></button>
+      <button role="tab" data-tab="escala" aria-selected="true">Escala <span class="badge" id="gapBadge">0</span></button>
       <button role="tab" data-tab="semana" aria-selected="false">Semana</button>
-      <button role="tab" data-tab="versoes" aria-selected="false">Versões</button>
       <button role="tab" data-tab="pessoas" aria-selected="false">Pessoas</button>
-      <button role="tab" data-tab="regras" aria-selected="false">Regras</button>
-      <button role="tab" data-tab="ranking" aria-selected="false">Ranking</button>
+      <button role="tab" data-tab="sedes" aria-selected="false">Sedes</button>
       <button role="tab" data-tab="jogos" aria-selected="false">Jogos</button>
-      <button role="tab" data-tab="premissas" aria-selected="false">Premissas</button>
+      <button role="tab" data-tab="ranking" aria-selected="false">Ranking</button>
+      <button role="tab" data-tab="versoes" aria-selected="false">Versões</button>
+      <button role="tab" data-tab="avancado" aria-selected="false">Avançado</button>
     </nav>
   </div>
 </header>
@@ -360,31 +376,23 @@ dialog.wide{width:min(780px,96vw)}
       </div>
       <label>Detentor <select id="fDet"><option value="">Todos</option></select></label>
       <label>Pessoa <select id="fPerson"><option value="">Todas</option></select></label>
-      <button class="btn small hide" id="btnFicha">Ver premissas da pessoa</button>
+      <button class="btn small hide" id="btnFicha">Ver o card da pessoa</button>
       <label>Mostrar <select id="fIssues"><option value="">Todos os jogos</option><option value="pend">Só jogos com pendência</option><option value="gap">Só jogos com vaga aberta</option><option value="chg">Só alterados após confirmação</option><option value="nconf">Só com escala não confirmada</option><option value="prov">Só com data provisória</option></select></label>
       <button class="btn small" id="btnAddGame">Adicionar jogo</button>
       <button class="btn small" id="btnConfShown">Confirmar os jogos exibidos</button>
       <button class="btn small" id="btnUnconfShown">Limpar confirmação dos exibidos</button>
     </div>
+    <details class="panel" id="resumoBox"><summary>Resumo: vagas abertas e alertas</summary>
+      <div class="stats" id="stats"></div>
+      <div class="cols">
+        <div><h3>Vagas abertas</h3><div class="list" id="gapList"></div></div>
+        <div><h3>Alertas: limite semanal, improvisos, fora da regra e base secundária</h3><div class="list" id="alertList"></div></div>
+      </div>
+    </details>
     <p class="note">Clique no nome de um jogo para editar data, local, status ou as funções que ele precisa. Clique numa função para escolher a pessoa manualmente.</p>
     <div id="days"></div>
   </section>
 
-  <section class="view" id="v-resumo">
-    <div class="stats" id="stats"></div>
-    <div class="cols">
-      <div><h3>Vagas abertas</h3><div class="list" id="gapList"></div></div>
-      <div><h3>Alertas: limite semanal, improvisos, fora da regra e base secundária</h3><div class="list" id="alertList"></div></div>
-    </div>
-    <h2>Carga por pessoa</h2>
-    <p class="note">Clique no nome para ver e ajustar as premissas da pessoa e as escalas dela. Clique no título de uma coluna para ordenar por ela. “Pico semanal” é o maior número de dias trabalhados numa semana de segunda a domingo.</p>
-    <div class="row"><button class="btn small" id="btnCopyAgenda">Copiar agenda por pessoa</button><button class="btn small" id="btnSortFunc">Ordenar por função</button></div>
-    <div class="tbl-wrap"><table id="peopleStats"></table></div>
-    <h2>Agenda individual</h2>
-    <p class="note">Texto pronto para enviar a cada profissional. O envio por e-mail fica para a próxima etapa; por enquanto, copie e cole. O e-mail de cada pessoa é cadastrado na aba Pessoas.</p>
-    <div class="toolbar"><label>Pessoa <select id="agP"></select></label><label>De <select id="agFrom"></select></label><label>Até <select id="agTo"></select></label><button class="btn small" id="btnAgCopy">Copiar texto</button></div>
-    <div class="agenda" id="agText"></div>
-  </section>
 
   <section class="view" id="v-semana">
     <div class="toolbar">
@@ -405,18 +413,28 @@ dialog.wide{width:min(780px,96vw)}
     <div id="vDiff"></div>
   </section>
 
-  <section class="view" id="v-pessoas">
-    <p class="note">As mudanças aqui só entram na escala quando você clicar em Reescalar. Prioridades aceitam clubes, cidades ou estádios separados por vírgula, e “G4” vale para qualquer jogo de G4. A meta é o número de jogos combinado com a pessoa em cada campeonato, usada só como exceção: o automático tenta chegar nela ao longo do campeonato, mas não trava ninguém acima nem abaixo. Vazio é sem meta. Limite semanal vazio usa o padrão das premissas. Quem está em standby só entra por escolha manual.</p>
-    <div class="row"><button class="btn small" id="btnAddPerson">Adicionar pessoa</button><input type="search" id="pSearch" placeholder="Filtrar nome" style="border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)"></div>
-    <div class="tbl-wrap ed"><table id="peopleTable"></table></div>
-  </section>
 
-  <section class="view" id="v-regras">
-    <p class="note">Regras de escala para qualquer pessoa ou função. Cada regra vale para o campeonato, a função e o período escolhidos. As mudanças aqui só entram na escala quando você clicar em Reescalar. Na escala, o detalhe de cada vaga mostra quando uma regra decidiu a escolha.</p>
-    <div class="row"><select id="rgTipo" style="border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface);color:var(--ink)"></select><button class="btn small" id="btnAddRule">Nova regra</button></div>
-    <div id="rulesList"></div>
-    <h2>Também valem (na ficha de cada pessoa)</h2>
-    <div id="rulesOther"></div>
+
+  <section class="view" id="v-pessoas">
+    <p class="note">Um card por pessoa, com as escalas, os combinados e as regras dela. Clique em Abrir para editar tudo da pessoa num lugar só: dados, regras, planos do Paulistão e valores. O botão PDF gera um documento com combinados, regras, valores e escalas (confirmadas e pendentes). Mudanças só entram na escala quando você clicar em Reescalar.</p>
+    <div class="row"><button class="btn small" id="btnAddPerson">Adicionar pessoa</button><input type="search" id="pSearch" placeholder="Filtrar nome" style="border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)"></div>
+    <div id="peopleCards"></div>
+    <table id="peopleTable" hidden></table>
+    <details class="panel"><summary>Regras de grupo (folgas, divisão de jogos)</summary>
+      <p class="note">Regras que valem para uma função ou para um grupo de pessoas. As regras de uma pessoa só ficam no card dela.</p>
+      <div class="row"><select id="rgTipo" style="border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface);color:var(--ink)"></select><button class="btn small" id="btnAddRule">Nova regra de grupo</button></div>
+      <div id="rulesList" class="rhost"></div>
+    </details>
+    <details class="panel"><summary>Carga por pessoa (tabela)</summary>
+    <p class="note">Clique no nome para abrir o card da pessoa. Clique no título de uma coluna para ordenar por ela. “Pico semanal” é o maior número de dias trabalhados numa semana de segunda a domingo.</p>
+    <div class="row"><button class="btn small" id="btnCopyAgenda">Copiar agenda por pessoa</button><button class="btn small" id="btnSortFunc">Ordenar por função</button></div>
+    <div class="tbl-wrap"><table id="peopleStats"></table></div>
+    </details>
+    <details class="panel"><summary>Agenda individual (texto para copiar)</summary>
+    <p class="note">Texto pronto para enviar a cada profissional. O envio por e-mail fica para a próxima etapa; por enquanto, copie e cole. O e-mail de cada pessoa fica no card dela. Para um documento com combinados e escalas, use o botão PDF do card.</p>
+    <div class="toolbar"><label>Pessoa <select id="agP"></select></label><label>De <select id="agFrom"></select></label><label>Até <select id="agTo"></select></label><button class="btn small" id="btnAgCopy">Copiar texto</button></div>
+    <div class="agenda" id="agText"></div>
+    </details>
   </section>
 
   <section class="view" id="v-ranking">
@@ -445,24 +463,13 @@ dialog.wide{width:min(780px,96vw)}
       <p class="note">Gera jogos de previsão com as datas e sedes do ano passado e confrontos “A definir”, para planejar a escala do mata-mata antes da tabela oficial. Só cria fases que ainda não existem. No Paulistão, a previsão já conta como G4.</p>
       <div class="row"><button class="btn" id="btnPrev">Adicionar previsão das fases seguintes</button><button class="btn danger" id="btnDelPrev">Remover previsões não definidas</button><span id="prevMsg" class="note"></span></div>
     </div>
-    <div class="panel">
-      <h3>Cidade e estádio pelo mando (Paulistão)</h3>
-      <p class="note">Quando a tabela vem sem cidade (como o PDF da FPF), a ferramenta preenche cidade e estádio pelo clube mandante, a partir desta lista. Uma linha por clube: Clube: Cidade | Estádio.</p>
-      <textarea id="mandosTxt" rows="6" style="min-height:120px"></textarea>
-      <div class="row"><button class="btn small" id="btnMandoSave">Salvar lista</button><button class="btn small" id="btnMandoFill">Preencher os jogos que estão sem cidade</button><span class="note" id="mandoMsg"></span></div>
-    </div>
-    <h3>Cidades sem região definida</h3>
-    <div id="unknownCities" class="ed"></div>
     <div class="row" style="justify-content:space-between"><h3 style="margin:0">Jogos</h3><button class="btn small" id="btnAddGame2">Adicionar jogo</button></div>
     <p class="note">Edite direto na tabela: cada mudança de data, horário ou local entra no histórico do jogo e a escala é recalculada. Em “Funções e mais” você muda as funções do jogo, a marcação de G4 ou exclui o jogo.</p>
     <div class="tbl-wrap ed"><table id="gamesTable"></table></div>
   </section>
 
-  <section class="view" id="v-premissas">
-    <div class="form ed" id="premForm"></div>
-    <h2>Região dos profissionais</h2>
-    <p class="note">A região de cada pessoa é separada por campeonato. Na Copinha, quem é da região do jogo ganha preferência e quem viaja gera alerta. No Paulistão, jogos de G4 saem de SP quando a premissa estiver ligada.</p>
-    <div class="tbl-wrap ed"><table id="peopleRegion"></table></div>
+  <section class="view" id="v-sedes">
+    <p class="note">Tudo o que depende do lugar do jogo: de que base sai a equipe em cada cidade, o tempo de viagem entre regiões (usado na pontuação e no descanso), a cidade pelo mando e as regras das pessoas que citam uma sede ou um clube.</p>
     <h2>Bases de equipe por sede</h2>
     <p class="note">De qual base sai a equipe para jogos em cada cidade, por campeonato. A base primária é sempre a primeira opção; a secundária só é usada quando ninguém da primária está disponível. Com “Só escalar gente da região” ligado, ninguém de outra base entra no automático. Nos jogos de G4 do Paulistão, a equipe sai de SP.</p>
     <div class="tbl-wrap ed"><table id="regionTable"></table></div>
@@ -470,6 +477,27 @@ dialog.wide{width:min(780px,96vw)}
     <h2>Tempo de viagem entre regiões</h2>
     <p class="note">Usado na regra de descanso: quem trabalha num dia só pode ser escalado no dia seguinte se der tempo de voltar ou ir e ainda descansar o mínimo definido acima.</p>
     <div class="tbl-wrap ed"><table id="travelTable"></table></div>
+    <h3>Cidades sem região definida</h3>
+    <div id="unknownCities" class="ed"></div>
+    <div class="panel">
+      <h3>Cidade e estádio pelo mando (Paulistão)</h3>
+      <p class="note">Quando a tabela vem sem cidade (como o PDF da FPF), a ferramenta preenche cidade e estádio pelo clube mandante, a partir desta lista. Uma linha por clube: Clube: Cidade | Estádio.</p>
+      <textarea id="mandosTxt" rows="6" style="min-height:120px"></textarea>
+      <div class="row"><button class="btn small" id="btnMandoSave">Salvar lista</button><button class="btn small" id="btnMandoFill">Preencher os jogos que estão sem cidade</button><span class="note" id="mandoMsg"></span></div>
+    </div>
+    <h2>Regras ligadas a sedes e clubes</h2>
+    <p class="note">Vêm dos cards das pessoas. Para mudar, clique no nome.</p>
+    <div id="sedeRules"></div>
+  </section>
+
+  <section class="view" id="v-avancado">
+    <p class="note">Ajustes do sistema. No dia a dia não é preciso mexer aqui. Os nomes de cada plano (quem coordena G4, plano de produção, produção de campo sem G4, monitoração) agora ficam no card de cada pessoa, na aba Pessoas.</p>
+    <h2>Cachês por jogo</h2>
+    <p class="note">Valor por escala, por função e campeonato. No Paulistão, jogo de G4 conta como B1/B2 e os demais como B3. Não vale para quem tem fixo mensal (definido no card da pessoa).</p>
+    <div class="tbl-wrap ed"><table class="cache" id="cacheTable"></table></div>
+    <h2>Premissas</h2>
+    <div class="form ed" id="premForm"></div>
+    <table id="peopleRegion" hidden></table>
     <h2>Pesos da pontuação</h2>
     <p class="note">Quando várias pessoas podem ocupar a vaga, vence quem somar mais pontos. Prioridades e parceiros nunca travam: só somam pontos.</p>
     <div class="form ed" id="weightForm"></div>
@@ -501,10 +529,17 @@ dialog.wide{width:min(780px,96vw)}
 <dialog id="dlgPerson" class="wide">
   <div class="dlg-h"><b id="fpTitle">Pessoa</b><div id="fpSub"></div></div>
   <div class="dlg-b">
+    <div class="fpsum" id="fpSum"></div>
+    <h3>Regras da pessoa</h3>
+    <div id="fpRules" class="rhost"></div>
+    <div class="row ed"><select id="fpRgTipo" style="border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface);color:var(--ink)"></select><button class="btn small" id="fpAddRule">Adicionar regra</button></div>
+    <h3>Planos do Paulistão</h3>
+    <div id="fpPlans" class="ed"></div>
+    <h3>Dados</h3>
     <div class="fp" id="fpForm"></div>
     <div id="fpInfo"></div>
   </div>
-  <div class="dlg-f"><button class="btn" id="fpSee">Ver na escala</button><button class="btn primary" id="fpClose">Fechar</button></div>
+  <div class="dlg-f"><button class="btn danger" id="fpDel">Remover pessoa</button><button class="btn" id="fpPdf">Gerar PDF</button><button class="btn" id="fpSee">Ver na escala</button><button class="btn primary" id="fpClose">Fechar</button></div>
 </dialog>
 <dialog id="dlgZero">
   <div class="dlg-h"><b>Zerar escala</b><div>Tira todas as pessoas das vagas do campeonato escolhido. As vagas ficam “a escalar” até você montar a escala de novo.</div></div>
@@ -2116,7 +2151,7 @@ var SH={db:null,user:null,on:false,ro:false,stale:false,applying:false,last:{},l
 function stable(o){if(Array.isArray(o))return '['+o.map(stable).join(',')+']';if(o&&typeof o==='object'){return '{'+Object.keys(o).sort().filter(function(k){return o[k]!==undefined;}).map(function(k){return JSON.stringify(k)+':'+stable(o[k]);}).join(',')+'}';}return JSON.stringify(o===undefined?null:o);}
 var GAME_FIELDS=['uid','comp','fase','date','time','city','stadium','home','away','status','g4Mode','qtd','hist','detentores','origem','importancia','contLocal','dataProv'];
 function stripGame(g){var o={};GAME_FIELDS.forEach(function(f){if(g[f]!==undefined)o[f]=g[f];});return o;}
-var CODE_VERSION=20261213.8;
+var CODE_VERSION=20261214.1;
 function shParts(){return {config:{prem:S.prem},people:{people:S.people},state:{fixed:S.fixed||{},frozen:S.frozen||{},pendente:!!S.pendente,pendenteComp:S.pendenteComp||{},v3:S.v3||0,lk2:1},applied:{json:S.appliedJSON||''}};}
 function kid(k){return k.replace(/\|/g,'~');}function unkid(k){return k.replace(/~/g,'|');}
 var KEYED={locks:function(){return S.locks||(S.locks={});},confirm:function(){return S.confirm||(S.confirm={});}};
@@ -2621,9 +2656,10 @@ $('impForm').addEventListener('change',function(e){var k=e.target.dataset.imp;if
 var RULE_TYPES=[['cota','Cota de jogos (por rodada, dia ou semana)'],['ultimo','Só em último caso'],['ordem','Ordem no dia (jogo nº)'],['folga','Dias em que a folga pode cair'],['soEm','Só trabalha em certos lugares'],['prefere','Preferência por função (e lugares)'],['folgaSeparada','Pessoas que não folgam no mesmo dia'],['dividir','Dividir os jogos de base do dia']];
 var RULE_FUNCS=[['','Qualquer função'],['coord','Coord. UM'],['prod','Prod. UM'],['campo','Prod. campo'],['base','Base'],['conteudo','Coord. conteúdo'],['exec','Prod. executiva']];
 function ruleId(){return 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
-function renameInRules(old,nw){(S.prem.regras||[]).forEach(function(r){if(r.pessoa===old)r.pessoa=nw;if(r.pessoas)r.pessoas=Engine.splitList(r.pessoas).map(function(n){return n===old?nw:n;}).join(', ');});}
+function renameInRules(old,nw){PLAN_FIELDS.forEach(function(f){pfRename(f,old,nw);});(S.prem.regras||[]).forEach(function(r){if(r.pessoa===old)r.pessoa=nw;if(r.pessoas)r.pessoas=Engine.splitList(r.pessoas).map(function(n){return n===old?nw:n;}).join(', ');});}
 function renderRegras(){
-  if(!$('rgTipo').options.length)$('rgTipo').innerHTML=RULE_TYPES.map(function(t){return '<option value="'+t[0]+'">'+esc(t[1])+'</option>';}).join('');
+  if(!$('rgTipo').options.length)$('rgTipo').innerHTML=RULE_TYPES.filter(function(t){return isGroupType(t[0]);}).map(function(t){return '<option value="'+t[0]+'">'+esc(t[1])+'</option>';}).join('');
+  if(!$('fpRgTipo').options.length)$('fpRgTipo').innerHTML=RULE_TYPES.filter(function(t){return !isGroupType(t[0]);}).map(function(t){return '<option value="'+t[0]+'">'+esc(t[1])+'</option>';}).join('');
   var L=S.prem.regras=S.prem.regras||[],names=S.people.filter(function(p){return p.nome;}).map(function(p){return p.nome;}).sort(function(a,b){return a.localeCompare(b,'pt');});
   function opt(list,v){v=v==null?'':String(v);return list.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(o[0])===v?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');}
   function pSel(r){var miss=r.pessoa&&names.indexOf(r.pessoa)<0;return '<label>Pessoa<select data-r="pessoa"><option value="">Escolha…</option>'+(miss?'<option selected>'+esc(r.pessoa)+'</option>':'')+names.map(function(n){return '<option'+(n===r.pessoa?' selected':'')+'>'+esc(n)+'</option>';}).join('')+'</select></label>';}
@@ -2632,7 +2668,7 @@ function renderRegras(){
   function nIn(k,lbl,r,ph){return '<label>'+lbl+'<input type="number" min="1" data-r="'+k+'" value="'+esc(r[k]==null?'':r[k])+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+'></label>';}
   function dIn(r){return '<label>Vale a partir de<input type="date" data-r="de" value="'+esc(r.de||'')+'"></label><label>Vale até<input type="date" data-r="ate" value="'+esc(r.ate||'')+'"></label>';}
   function trv(r,lbl){return '<label class="chk"><input type="checkbox" data-r="trava"'+(r.trava!==false?' checked':'')+'> '+lbl+'</label>';}
-  $('rulesList').innerHTML=L.length?L.map(function(r,i){
+  function cards(keep){var any=false,h=L.map(function(r,i){if(!keep(r))return '';any=true;
     var f='';
     if(r.tipo==='cota')f=pSel(r)+fSel(r)+cSel(r)+'<label>Jogos<select data-r="escopo">'+opt([['todos','Qualquer jogo'],['g4','Só jogos de G4']],r.escopo||'todos')+'</select></label><label>Por<select data-r="periodo">'+opt([['rodada','Rodada do Paulistão'],['dia','Dia'],['semana','Semana']],r.periodo||'rodada')+'</select></label>'+nIn('n','Mínimo de jogos',r)+nIn('nMax','Máximo de jogos',r,'igual ao mínimo')+trv(r,'O máximo é trava');
     else if(r.tipo==='ultimo')f=pSel(r)+fSel(r)+cSel(r);
@@ -2643,24 +2679,21 @@ function renderRegras(){
     else if(r.tipo==='prefere')f=pSel(r)+fSel(r)+cSel(r)+'<label style="grid-column:span 2">Só nos jogos de (opcional)<input type="text" data-r="lugares" value="'+esc(r.lugares||'')+'" placeholder="cidades, clubes ou estádios; vazio = todos"></label>'+nIn('diaMin','Só se o dia tiver no mínimo (jogos)',r,'sem condição')+nIn('diaMax','e no máximo (jogos)',r,'sem limite')+'<label style="grid-column:span 2">contando os jogos em<input type="text" data-r="diaLugares" value="'+esc(r.diaLugares||'')+'" placeholder="vazio = os mesmos lugares da regra"></label>';
     else if(r.tipo==='soEm')f=pSel(r)+fSel(r)+cSel(r)+'<label style="grid-column:span 2">Cidades, clubes ou estádios<input type="text" data-r="lugares" value="'+esc(r.lugares||'')+'" placeholder="separados por vírgula"></label>'+trv(r,'É trava (fora disso, nunca)');
     return '<div class="rule'+(r.ativo===false?' off':'')+'" data-ri="'+i+'"><div class="rule-h"><b>'+esc(Engine.ruleText(r))+'</b><span class="row" style="margin:0"><label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-r="ativo"'+(r.ativo!==false?' checked':'')+'> Ativa</label><button class="btn small danger" data-rdel="'+i+'">Excluir</button></span></div><div class="fgrid">'+f+dIn(r)+'</div></div>';
-  }).join('')+'<datalist id="rgNames">'+names.map(function(n){return '<option value="'+esc(n)+'">';}).join('')+'</datalist>':'<p class="note">Nenhuma regra ainda. Escolha o tipo e clique em Nova regra.</p>';
-  var act=S.people.filter(function(p){return p.ativo!==false&&p.nome;});
-  function who(p){return '<button class="linkish" data-person="'+esc(p.nome)+'">'+esc(p.nome)+'</button>';}
-  var fx=act.filter(function(p){return p.clubeFixo;}),av=act.filter(function(p){return (p.indisp||[]).length;}),ob=act.filter(function(p){return p.obs;}),lc=act.filter(function(p){return p.local;});
-  $('rulesOther').innerHTML='<h3>Produção de campo fixa por clube</h3><div class="list">'+(fx.length?fx.map(function(p){return '<div>'+who(p)+': '+esc(p.clubeFixo)+'</div>';}).join(''):'<div>Nenhuma.</div>')+'</div>'+
-    '<h3>Disponibilidade</h3><div class="list">'+(av.length?av.map(function(p){return '<div>'+who(p)+': indisponível '+p.indisp.map(function(x){return esc(availText(x));}).join('; ')+'</div>';}).join(''):'<div>Nenhuma.</div>')+'</div>'+
-    '<h3>Profissionais locais</h3><div class="list">'+(lc.length?lc.map(function(p){return '<div>'+who(p)+' ('+esc([p.regiaoP,p.regiaoC].filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;}).join(' / ')||'sem região')+')</div>';}).join(''):'<div>Nenhum.</div>')+'</div>'+
-    (ob.length?'<h3>Observações</h3><div class="list">'+ob.map(function(p){return '<div>'+who(p)+': '+esc(p.obs)+'</div>';}).join('')+'</div>':'');
+  }).join('');return any?h:'<p class="note">Nenhuma regra.</p>';}
+  $('rulesList').innerHTML=cards(function(r){return isGroupType(r.tipo);})+'<datalist id="rgNames">'+names.map(function(n){return '<option value="'+esc(n)+'">';}).join('')+'</datalist>';
+  if($('dlgPerson').open&&S.people[fpIdx]){var fn=S.people[fpIdx].nome;$('fpRules').innerHTML=cards(function(r){return !isGroupType(r.tipo)&&r.pessoa===fn;});}
 }
-$('btnAddRule').addEventListener('click',function(){var t=$('rgTipo').value;var r={id:ruleId(),tipo:t,ativo:true,pessoa:'',funcao:t==='ordem'||t==='folga'?'base':'',comp:'',de:'',ate:''};
+function isGroupType(t){return t==='folga'||t==='dividir'||t==='folgaSeparada';}
+function newRule(t,pessoa){var r={id:ruleId(),tipo:t,ativo:true,pessoa:pessoa||'',funcao:t==='ordem'||t==='folga'?'base':'',comp:'',de:'',ate:''};
   if(t==='cota'){r.escopo='todos';r.periodo='rodada';r.n=1;r.nMax='';r.trava=true;}if(t==='ordem'){r.posDe=1;r.posAte=1;}if(t==='folga')r.dias=[1,2,3,4,5];if(t==='soEm'){r.lugares='';r.trava=true;}if(t==='prefere')r.lugares='';if(t==='folgaSeparada'){r.pessoas='';r.funcao='';}if(t==='dividir'){r.pessoas='';r.funcao='base';}
-  (S.prem.regras=S.prem.regras||[]).push(r);recompute();});
-$('rulesList').addEventListener('change',function(e){var el=e.target,c=el.closest('[data-ri]');if(!c)return;var r=S.prem.regras[+c.dataset.ri];if(!r)return;
+  (S.prem.regras=S.prem.regras||[]).push(r);recompute();}
+$('btnAddRule').addEventListener('click',function(){newRule($('rgTipo').value,'');});
+$('fpAddRule').addEventListener('click',function(){if(S.people[fpIdx])newRule($('fpRgTipo').value,S.people[fpIdx].nome);});
+document.addEventListener('change',function(e){var el=e.target,c=el.closest&&el.closest('.rhost [data-ri]');if(!c)return;var r=S.prem.regras[+c.dataset.ri];if(!r)return;
   if(el.dataset.rdia!==undefined){var d=+el.dataset.rdia;r.dias=(r.dias||[]).map(Number).filter(function(x){return x!==d;});if(el.checked)r.dias.push(d);r.dias.sort();}
   else{var k=el.dataset.r;if(!k)return;if(el.type==='checkbox')r[k]=el.checked;else if(el.type==='number')r[k]=el.value===''?'':+el.value;else r[k]=el.value;}
   recompute();});
-$('rulesList').addEventListener('click',function(e){var b=e.target.closest('[data-rdel]');if(!b)return;var r=S.prem.regras[+b.dataset.rdel];if(!confirm('Excluir a regra “'+Engine.ruleText(r)+'”?'))return;S.prem.regras.splice(+b.dataset.rdel,1);recompute();});
-$('rulesOther').addEventListener('click',function(e){var b=e.target.closest('[data-person]');if(b)openFicha(b.dataset.person);});
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.rhost [data-rdel]');if(!b)return;var r=S.prem.regras[+b.dataset.rdel];if(!confirm('Excluir a regra “'+Engine.ruleText(r)+'”?'))return;S.prem.regras.splice(+b.dataset.rdel,1);recompute();});
 
 /* ---------- Indisponibilidades ---------- */
 var curAvail=null,WD=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
@@ -2684,7 +2717,7 @@ $('peopleTable').addEventListener('click',function(e){var b=e.target.closest('[d
 
 /* ---------- Ficha da pessoa ---------- */
 var fpIdx=null;
-function openFicha(name){var i=S.people.map(function(p){return p.nome;}).indexOf(name);if(i<0){toast('Essa pessoa não está mais no elenco.');return;}fpIdx=i;renderFichaForm();renderFichaInfo();$('dlgPerson').showModal();}
+function openFicha(name){var i=S.people.map(function(p){return p.nome;}).indexOf(name);if(i<0){toast('Essa pessoa não está mais no elenco.');return;}fpIdx=i;renderFichaForm();renderFichaInfo();renderFichaPlans();if(!$('dlgPerson').open)$('dlgPerson').showModal();renderRegras();renderFichaSum();}
 function renderFichaForm(){
   var p=S.people[fpIdx];$('fpTitle').textContent=p.nome;
   var names=S.people.map(function(x){return x.nome;}).filter(Boolean);
@@ -2712,7 +2745,8 @@ function renderFichaForm(){
    '<label>Parceiro no Paulistão<input type="text" list="fpNames" data-f="parceiroP" value="'+esc(p.parceiroP)+'"></label>'+
    '<label>Parceiro na Copinha<input type="text" list="fpNames" data-f="parceiroC" value="'+esc(p.parceiroC)+'"></label>'+
    '<label>E-mail<input type="text" data-f="email" value="'+esc(p.email||'')+'"></label>'+
-   '<label style="grid-column:1/-1">Observação (aparece na aba Regras)<input type="text" data-f="obs" value="'+esc(p.obs||'')+'" placeholder="ex.: disponibilidade em janeiro incerta"></label>'+
+   '<label>Fixo mensal (R$)<input type="text" data-f="fixo" value="'+esc(p.fixo||'')+'" placeholder="vazio = cachê por jogo; ex.: 4500 ou 4500; 2500"></label>'+
+   '<label style="grid-column:1/-1">Observação (aparece no card e no PDF)<input type="text" data-f="obs" value="'+esc(p.obs||'')+'" placeholder="ex.: disponibilidade em janeiro incerta"></label>'+
    '<label>Opções<span class="row" style="margin:4px 0 0;color:var(--ink)"><span><input type="checkbox" data-f="prioCopinha"'+(p.prioCopinha?' checked':'')+'> Prioriza Copinha</span><span><input type="checkbox" data-f="alternativa"'+(p.alternativa?' checked':'')+'> Alternativa</span><span><input type="checkbox" data-f="local"'+(p.local?' checked':'')+'> Profissional local</span><span><input type="checkbox" data-f="dobra"'+(p.dobra?' checked':'')+'> Pode dobrar (2 externas no dia)</span></span></label>'+
    '</div><datalist id="fpNames">'+names.map(function(n){return '<option value="'+esc(n)+'">';}).join('')+'</datalist>';
 }
@@ -2735,6 +2769,7 @@ function renderFichaInfo(){
 }
 $('fpForm').addEventListener('click',function(e){var fb=e.target.closest('button[data-func]');if(!fb)return;var p=S.people[fpIdx],f=fb.dataset.func,ix=p.funcoes.indexOf(f);if(ix>=0)p.funcoes.splice(ix,1);else p.funcoes.push(f);fb.setAttribute('aria-pressed',ix<0?'true':'false');later();});
 $('fpForm').addEventListener('change',function(e){var el=e.target,f=el.dataset.f;if(!f)return;var p=S.people[fpIdx],old=p.nome;
+  if(f==='fixo'||f==='email'||f==='obs'){var v0=el.value;setNonEngine(function(o){o.people.forEach(function(q){if(q.nome===old)q[f]=v0;});});save();renderAll();return;}
   if(el.dataset.bool)p[f]=el.value==='1';else if(el.type==='checkbox')p[f]=el.checked;else if(el.type==='number')p[f]=el.value===''?'':+el.value;else p[f]=el.value;
   if(f==='nome'&&old&&old!==p.nome){S.people.forEach(function(q){if(q.parceiroC===old)q.parceiroC=p.nome;if(q.parceiroP===old)q.parceiroP=p.nome;});for(var k in S.locks)if(S.locks[k]===old)S.locks[k]=p.nome;if(filt.person===old)filt.person=p.nome;var R=S.prem.ranking||{};Object.keys(R).forEach(function(g){R[g]=R[g].map(function(n){return n===old?p.nome:n;});});renameInRules(old,p.nome);$('fpTitle').textContent=p.nome;}
   later();});
@@ -2744,6 +2779,163 @@ $('fpSee').addEventListener('click',function(){var n=S.people[fpIdx].nome;$('dlg
 $('btnFicha').addEventListener('click',function(){if(filt.person)openFicha(filt.person);});
 $('fPerson').addEventListener('change',function(e){$('btnFicha').classList.toggle('hide',!e.target.value);});
 $('peopleTable').addEventListener('dblclick',function(e){var tr=e.target.closest('tr[data-i]');if(tr&&e.target.tagName!=='INPUT')openFicha(S.people[+tr.dataset.i].nome);});
+
+
+/* ---------- Card da pessoa: planos, combinados, valores, PDF ---------- */
+var PLAN_FIELDS=[
+ {o:'coordG4',k:'lista',t:'list',fn:['P-coord'],lb:'Coordena jogos de G4 do Paulistão'},
+ {o:'coordG4',k:'sempre',t:'list',fn:['P-coord'],lb:'Coordena G4 em todas as rodadas'},
+ {o:'coordG4',k:'prefSP',t:'list',fn:['P-coord'],lb:'Coordenação de G4: preferência por jogos em São Paulo (exceto G4 x G4)'},
+ {o:'coordG4',k:'cedoPri',t:'list',fn:['P-coord'],lb:'Coordenação de G4 nas rodadas iniciais, fins de semana: prioridade'},
+ {o:'coordG4',k:'cedoSec',t:'list',fn:['P-coord'],lb:'Coordenação de G4 nas rodadas iniciais, fins de semana: segunda opção'},
+ {o:'coordG4',k:'tardePri',t:'list',fn:['P-coord'],lb:'Coordenação de G4 nas rodadas seguintes, com 3 jogos de G4: prioridade'},
+ {o:'coordG4',k:'tardeSec',t:'list',fn:['P-coord'],lb:'Coordenação de G4 nas rodadas seguintes, com 3 jogos de G4: segunda opção'},
+ {o:'coordSemG4',k:'mapa',t:'map',fn:['P-coord'],lb:'Coordenação sem G4: prioridade nos jogos do mandante',ph:'clube mandante'},
+ {o:'prodPlan',k:'perto',t:'list',fn:['P-prod'],lb:'Produção de G4: sempre nos jogos mais perto de São Paulo'},
+ {o:'prodPlan',k:'interiorG4',t:'list',fn:['P-prod'],lb:'Produção de G4 no interior, de preferência'},
+ {o:'prodPlan',k:'semG4',t:'list',fn:['P-prod'],lb:'Produção: também faz um jogo sem G4 por rodada (base SP)'},
+ {o:'prodPlan',k:'poolSP',t:'pool',fn:['P-prod'],lb:'Produção: completa os jogos sem G4 em SP',ph:'até a rodada'},
+ {o:'campoSemG4',k:'regras',t:'map',fn:['P-campo'],lb:'Produção de campo nos jogos sem G4 (base SP)',opts:['livre','fora da capital','fim de semana','meio de semana']},
+ {o:'planoMon',k:'g4',t:'map',num:1,fn:['conteudo'],lb:'Monitoração: coordenação de conteúdo nos jogos de G4, jogos por rodada'},
+ {o:'planoMon',k:'demais',t:'map',num:1,fn:['conteudo'],lb:'Monitoração nos demais jogos, jogos por rodada'},
+ {o:'planoMon',k:'extraAlterna',t:'list',fn:['conteudo'],lb:'Monitoração: reveza o jogo que sobra nas rodadas iniciais'},
+ {o:'planoMon',k:'extraDepois',t:'list',fn:['conteudo'],lb:'Monitoração: completa o jogo que sobra nas rodadas seguintes'},
+ {o:'',k:'dobraPertoLista',t:'list',fn:['P-coord','P-prod','P-campo'],lb:'Dobra de preferência perto de São Paulo'},
+ {o:'',k:'execG4x2',t:'list',fn:['exec'],lb:'Prioridade na produção executiva do G4 x G4'}
+];
+function pfGet(f){var o=f.o?(S.prem[f.o]||{}):S.prem;return String(o[f.k]==null?'':o[f.k]);}
+function pfSet(f,v){if(f.o){S.prem[f.o]=S.prem[f.o]||{};S.prem[f.o][f.k]=v;}else S.prem[f.k]=v;}
+function pfList(s){return String(s||'').split(/[,;\n]/).map(function(x){return x.trim();}).filter(Boolean);}
+function pfName(x){return x.replace(/\s*\([^)]*\)\s*$/,'').trim();}
+function pfArg(x){var m=x.match(/\(([^)]*)\)\s*$/);return m?m[1].trim():'';}
+function pfMap(s){return String(s||'').split(/[;\n]/).map(function(x){var i=x.indexOf(':');return i<0?null:{n:x.slice(0,i).trim(),v:x.slice(i+1).trim()};}).filter(function(x){return x&&x.n;});}
+function pfValue(f,nome){var N=Engine.norm(nome);if(!N)return null;
+  if(f.t==='map'){var m=pfMap(pfGet(f)).filter(function(x){return Engine.norm(x.n)===N;})[0];return m?m.v:null;}
+  var it=pfList(pfGet(f)).filter(function(x){return Engine.norm(pfName(x))===N;})[0];return it==null?null:(f.t==='pool'?pfArg(it):'');}
+function pfWrite(f,nome,on,val){var N=Engine.norm(nome),out=[],done=false;
+  if(f.t==='map'){pfMap(pfGet(f)).forEach(function(x){if(Engine.norm(x.n)===N){if(on&&!done){out.push(nome+': '+val);done=true;}}else out.push(x.n+': '+x.v);});if(on&&!done)out.push(nome+': '+val);pfSet(f,out.join('; '));return;}
+  var item=nome+(f.t==='pool'&&val?' ('+val+')':'');
+  pfList(pfGet(f)).forEach(function(x){if(Engine.norm(pfName(x))===N){if(on&&!done){out.push(item);done=true;}}else out.push(x);});if(on&&!done)out.push(item);pfSet(f,out.join(', '));}
+function pfRename(f,old,nw){if(pfValue(f,old)==null)return;var N=Engine.norm(old);
+  if(f.t==='map')pfSet(f,pfMap(pfGet(f)).map(function(x){return (Engine.norm(x.n)===N?nw:x.n)+': '+x.v;}).join('; '));
+  else pfSet(f,pfList(pfGet(f)).map(function(x){return Engine.norm(pfName(x))===N?nw+(pfArg(x)?' ('+pfArg(x)+')':''):x;}).join(', '));}
+function pfText(f,v){var t=f.lb;if(f.k==='cedoPri'||f.k==='cedoSec')t=t.replace('rodadas iniciais','rodadas até a '+((S.prem.coordG4||{}).ateRodada==null?4:S.prem.coordG4.ateRodada)+'ª');if(f.t==='map')t+=': '+v;if(f.t==='pool'&&v)t+=' (até a rodada '+v+')';return t;}
+function renderFichaPlans(){var p=S.people[fpIdx];if(!p)return;var fs=p.funcoes||[];
+  var rows=PLAN_FIELDS.map(function(f,i){var v=pfValue(f,p.nome),on=v!=null;if(!on&&!f.fn.some(function(x){return fs.indexOf(x)>=0;}))return '';
+    var inp='';if(f.t==='map'){if(f.opts)inp='<select class="pfval">'+f.opts.map(function(o){return '<option'+(o===v?' selected':'')+'>'+o+'</option>';}).join('')+(v&&f.opts.indexOf(v)<0?'<option selected>'+esc(v)+'</option>':'')+'</select>';else if(f.num)inp='<input class="pfval" type="number" min="1" value="'+esc(v||'')+'" placeholder="1">';else inp='<input class="pfval" type="text" value="'+esc(v||'')+'" placeholder="'+esc(f.ph||'')+'">';}
+    else if(f.t==='pool')inp='<input class="pfval" type="number" min="1" value="'+esc(v||'')+'" placeholder="'+esc(f.ph)+'" title="vazio = todas as rodadas">';
+    return '<div class="pfrow" data-pf="'+i+'"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="pfon"'+(on?' checked':'')+'> '+esc(f.lb)+'</label>'+inp+'</div>';}).join('');
+  $('fpPlans').innerHTML=rows||'<p class="note" style="margin:0">Nenhum plano do Paulistão para as funções desta pessoa.</p>';}
+$('fpPlans').addEventListener('change',function(e){var r=e.target.closest('[data-pf]');if(!r)return;var f=PLAN_FIELDS[+r.dataset.pf],p=S.people[fpIdx];if(!f||!p)return;
+  var on=r.querySelector('.pfon').checked,ve=r.querySelector('.pfval'),val=ve?String(ve.value).trim():'';
+  if(e.target.classList.contains('pfval')&&!on&&val!==''){on=true;r.querySelector('.pfon').checked=true;}
+  if(on&&f.t==='map'&&val===''){val=f.opts?f.opts[0]:(f.num?'1':'');if(!val){toast('Preencha o '+(f.ph||'valor')+'.');return;}if(ve)ve.value=val;}
+  pfWrite(f,p.nome,on,val);later();});
+
+var FUNC_LONG={'P-coord':'Coordenação UM no Paulistão','P-prod':'Produção UM no Paulistão','P-campo':'Produção de campo no Paulistão','C-coord':'Coordenação UM na Copinha','C-prod':'Produção UM na Copinha','C-campo':'Produção de campo na Copinha','base-P':'Base no Paulistão','base-C':'Base na Copinha','conteudo':'Coordenação de conteúdo','exec':'Produção executiva'};
+function funcText(p){var f=(p.funcoes||[]).map(function(x){return FUNC_LONG[x]||x;});return f.length?f.join(', '):'sem função';}
+function regText(p){var c=p.regiaoC||'—',q=p.regiaoP||'—';return c===q?'região '+c:'região '+c+' na Copinha, '+q+' no Paulistão';}
+function personSentences(p){var out=[],N=Engine.norm(p.nome);if(!N)return out;
+  function add(t){if(t)out.push(t);}
+  (S.prem.regras||[]).forEach(function(r){if(r.ativo===false)return;var mine=r.pessoa===p.nome||Engine.splitList(r.pessoas).map(Engine.norm).indexOf(N)>=0;
+    if(!mine&&r.tipo==='folga'){var isB=(p.funcoes||[]).some(function(x){return x.indexOf('base')===0;});mine=((r.funcao||'base')==='base')===isB&&(p.funcoes||[]).length>0;}
+    if(mine)add(Engine.ruleText(r));});
+  PLAN_FIELDS.forEach(function(f){var v=pfValue(f,p.nome);if(v!=null)add(pfText(f,v));});
+  (p.indisp||[]).forEach(function(x){add('Indisponível: '+availText(x));});
+  if(p.clubeFixo)add('Produção de campo fixa do '+p.clubeFixo);
+  if(p.prioridades)add('Prioridades no Paulistão: '+p.prioridades);
+  if(p.detPref)add('Detentores preferidos: '+p.detPref);
+  if(p.detBloq)add('Não trabalha com os detentores: '+p.detBloq);
+  if(p.parceiroP)add('Faz dupla com '+p.parceiroP+' no Paulistão');
+  if(p.parceiroC)add('Faz dupla com '+p.parceiroC+' na Copinha');
+  if(p.local)add('Profissional local');
+  if(p.evitar)add('Não fica no mesmo jogo que '+p.evitar);
+  if(p.dobra)add('Pode dobrar (2 externas no dia)'+(p.dobraRodadas?' nas rodadas '+p.dobraRodadas+' do Paulistão':''));
+  if(p.metaP!==''&&p.metaP!=null)add('Meta: '+p.metaP+' jogos no Paulistão');
+  if(p.metaC!==''&&p.metaC!=null)add('Meta: '+p.metaC+' jogos na Copinha');
+  if(p.semanaExt!==''&&p.semanaExt!=null)add('Externa: até '+p.semanaExt+' dias por semana');
+  if(p.semanaBase!==''&&p.semanaBase!=null)add('Base: até '+p.semanaBase+' dias por semana');
+  if(p.baseCap!==''&&p.baseCap!=null)add('Base: até '+p.baseCap+' jogos por dia');
+  if(p.descansoMin!==''&&p.descansoMin!=null)add('Descanso mínimo de '+p.descansoMin+'h entre um dia e outro');
+  if(p.copinhaAte!==''&&p.copinhaAte!=null)add('Copinha até a fase: '+Engine.C_PHASES[+p.copinhaAte]);
+  if(p.prioCopinha)add('Prioriza a Copinha');
+  if(p.alternativa)add('Marcada como alternativa');
+  if(p.standby)add('Standby (só escala manual) '+({P:'no Paulistão',C:'na Copinha',todos:'nos dois campeonatos'}[p.standby]||''));
+  String(S.prem.escalasDefinidas||'').split('\n').forEach(function(l){var pt=l.split('|').map(function(x){return x.trim();});if(pt.length>=3&&Engine.norm(pt[pt.length-1])===N)add('Escala definida no planejamento: '+pt.slice(0,-1).join(' | '));});
+  if(p.obs)add('Observação: '+p.obs);
+  return out;}
+
+/* valores */
+var CACHE_ROWS=[['coord','Coordenação UM'],['prod','Produção UM'],['campo','Produção de campo'],['local','Produção local']];
+var CACHE_COLS=[['P12','Paulistão B1/B2'],['P3','Paulistão B3'],['C','Copinha']];
+var MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+function brl(n){return 'R$ '+Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function setNonEngine(fn){fn(S);try{if(S.appliedJSON){var A=JSON.parse(S.appliedJSON);fn(A);S.appliedJSON=JSON.stringify(A);}}catch(_){}}
+function cacheCol(g){return g.comp==='C'?'C':(g.g4?'P12':'P3');}
+function cacheOf(p,s){var row=s.role==='campo'&&p.local?'local':s.role,t=((S.prem.cache||{})[cacheCol(s.game)]||{})[row];return t==null||t===''?null:+t;}
+function fixoList(p){return String(p.fixo||'').split(/[;+]/).map(function(x){x=x.trim().replace(/^r\$\s*/i,'');if(!x)return NaN;if(/,\d{1,2}$/.test(x)&&x.indexOf('.')>=0)x=x.replace(/\./g,'');x=x.replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');var v=+x;return v>0&&v<100?v*1000:v;}).filter(function(x){return !isNaN(x)&&x>0;});}
+function personItems(p){return result.slots.filter(function(s){return result.assign[s.key]===p.nome&&!result.gapSet[s.key];}).sort(function(a,b){return a.game.date<b.game.date?-1:a.game.date>b.game.date?1:a.game.start-b.game.start;});}
+function itemStatus(s){var c=confState(s);return !c?'pend':c.st==='conf'?'conf':'chg';}
+var ST_TXT={pend:'Pendente de confirmação',conf:'Confirmada',chg:'Alterada após a confirmação'};
+function valorPessoa(p){var it=personItems(p),fx=fixoList(p),o={fixo:fx.length>0,byKey:{},total:0,conf:0,pend:0,semTab:0,texto:'',curto:''};
+  if(o.fixo){var ms=[];it.forEach(function(s){var m=s.game.date.slice(0,7);if(ms.indexOf(m)<0)ms.push(m);});ms.sort();
+    if(!ms.length){o.texto='Fixo mensal: '+fx.map(brl).join(' no 1º mês, ')+(fx.length>1?' no 2º mês':'')+'. Cachê por jogo não se aplica.';o.curto='Fixo: '+fx.map(brl).join(' + ');return o;}
+    var parts=ms.map(function(m,i){var v=fx[Math.min(i,fx.length-1)];o.total+=v;return MESES[+m.slice(5)-1]+'/'+m.slice(0,4)+': '+brl(v);});
+    o.texto='Fixo mensal, cachê por jogo não se aplica. '+parts.join(' · ')+(ms.length>1?' · total '+brl(o.total):'')+'.';o.curto='Fixo: '+parts.join(' · ');return o;}
+  it.forEach(function(s){var v=cacheOf(p,s);o.byKey[s.key]=v;if(v==null){o.semTab++;return;}o.total+=v;if(itemStatus(s)==='conf')o.conf+=v;else o.pend+=v;});
+  if(!it.length){o.texto='Sem escalas no momento.';return o;}
+  o.texto='Cachês por jogo: total previsto de '+brl(o.total)+' ('+brl(o.conf)+' em escalas confirmadas e '+brl(o.pend)+' em escalas pendentes de confirmação)'+(o.semTab?'. '+o.semTab+' escala'+(o.semTab>1?'s':'')+' em função sem cachê na tabela (base, conteúdo ou executiva)':'')+'.';
+  o.curto=o.total?'Cachês previstos: '+brl(o.total):'';return o;}
+function renderCache(){var C=S.prem.cache||{};$('cacheTable').innerHTML='<thead><tr><th>Função</th>'+CACHE_COLS.map(function(c){return '<th class="num">'+c[1]+'</th>';}).join('')+'</tr></thead><tbody>'+CACHE_ROWS.map(function(r){return '<tr><td>'+r[1]+'</td>'+CACHE_COLS.map(function(c){var v=(C[c[0]]||{})[r[0]];return '<td class="num"><input type="number" min="0" step="10" data-cache="'+c[0]+'|'+r[0]+'" value="'+esc(v==null?'':v)+'"></td>';}).join('')+'</tr>';}).join('')+'</tbody>';}
+$('cacheTable').addEventListener('change',function(e){var k=e.target.dataset.cache;if(!k)return;var pp=k.split('|'),v=e.target.value===''?'':+e.target.value;setNonEngine(function(o){o.prem.cache=o.prem.cache||{};o.prem.cache[pp[0]]=o.prem.cache[pp[0]]||{};o.prem.cache[pp[0]][pp[1]]=v;});save();renderAll();});
+
+/* card resumido (ficha) */
+function renderFichaSum(){var p=S.people[fpIdx];if(!p)return;var sn=personSentences(p),v=valorPessoa(p),it=personItems(p),nc=it.filter(function(s){return itemStatus(s)==='conf';}).length;
+  $('fpSum').innerHTML='<div class="note" style="margin:0 0 4px">'+esc(funcText(p))+' · '+esc(regText(p))+'</div>'+
+    '<div><b>Escalas:</b> '+it.length+' ('+nc+' confirmadas, '+(it.length-nc)+' pendentes de confirmação)</div><div><b>Valores:</b> '+esc(v.texto)+'</div>'+
+    '<div style="margin-top:6px"><b>Combinados e regras</b></div>'+(sn.length?'<ul>'+sn.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>':'<div class="note" style="margin:0">Nenhum combinado específico.</div>');}
+
+/* cards na aba Pessoas */
+function renderPeople(){var q=Engine.norm($('pSearch').value),lastG=-1,html='';
+  peopleOrder().forEach(function(i){var p=S.people[i];if(q&&Engine.norm(p.nome).indexOf(q)<0)return;
+    var gi=fgroup(p);if(gi!==lastG){if(lastG!==-1)html+='</div>';lastG=gi;html+='<div class="pgrp">'+fgroupName(gi)+'</div><div class="pcards">';}
+    var it=personItems(p),nc=it.filter(function(s){return itemStatus(s)==='conf';}).length,nC=it.filter(function(s){return s.game.comp==='C';}).length,sn=personSentences(p),v=valorPessoa(p);
+    html+='<div class="pcard'+(p.ativo===false?' off':'')+'"><div class="pc-h"><button class="linkish" data-person="'+esc(p.nome)+'">'+esc(p.nome||'(sem nome)')+'</button>'+(p.ativo===false?'<span class="tag st">inativo</span>':'')+'</div>'+
+      '<div class="pc-f">'+esc(funcText(p))+' · '+esc(regText(p))+'</div>'+
+      '<div class="pc-n">'+it.length+' escala'+(it.length===1?'':'s')+(it.length?' ('+nC+' Copinha, '+(it.length-nC)+' Paulistão) · '+nc+' confirmada'+(nc===1?'':'s')+', '+(it.length-nc)+' pendente'+(it.length-nc===1?'':'s'):'')+'</div>'+
+      (v.curto?'<div class="pc-n">'+esc(v.curto)+'</div>':'')+
+      (sn.length?'<ul class="pc-r">'+sn.slice(0,5).map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>'+(sn.length>5?'<div class="pc-n">+ '+(sn.length-5)+' combinado'+(sn.length-5>1?'s':'')+'</div>':''):'<div class="pc-n" style="flex:1">Sem combinados específicos.</div>')+
+      '<div class="row" style="margin:8px 0 0"><button class="btn small" data-person="'+esc(p.nome)+'">Abrir</button><button class="btn small" data-pdf="'+i+'">PDF</button></div></div>';});
+  if(lastG!==-1)html+='</div>';
+  $('peopleCards').innerHTML=html||'<p class="note">Ninguém encontrado.</p>';}
+$('peopleCards').addEventListener('click',function(e){var b=e.target.closest('[data-pdf]');if(b){personPdf(S.people[+b.dataset.pdf]);return;}var a=e.target.closest('[data-person]');if(a)openFicha(a.dataset.person);});
+$('fpPdf').addEventListener('click',function(){if(S.people[fpIdx])personPdf(S.people[fpIdx]);});
+$('fpDel').addEventListener('click',function(){var p=S.people[fpIdx];if(!p||!confirm('Remover '+(p.nome||'esta pessoa')+' do elenco?'))return;$('dlgPerson').close();S.people.splice(fpIdx,1);fpIdx=null;recompute();});
+
+/* PDF */
+function personPdf(p){if(!p)return;var it=personItems(p),sn=personSentences(p),v=valorPessoa(p),nc=it.filter(function(s){return itemStatus(s)==='conf';}).length;
+  var rows=it.map(function(s){var g=s.game,st=itemStatus(s),val=v.byKey[s.key];return '<tr><td>'+dow(g.date)+' '+dlabel(g.date)+'</td><td>'+esc(g.time||'')+'</td><td>'+compName(g.comp)+'</td><td>'+esc(Engine.ROLE_LABEL[s.role])+'</td><td>'+esc(g.home)+' x '+esc(g.away)+'</td><td>'+esc(g.city||'')+(g.stadium?', '+esc(g.stadium):'')+'</td><td class="'+st+'">'+ST_TXT[st]+'</td>'+(v.fixo?'':'<td class="n">'+(val==null?'—':brl(val))+'</td>')+'</tr>';}).join('');
+  var t=today(),doc='<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Escala - '+esc(p.nome)+'</title><style>body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;font-size:12px}h1{font-size:20px;margin:0}h2{font-size:14px;margin:18px 0 6px;border-bottom:1px solid #999;padding-bottom:3px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f2f2f2}.n{text-align:right;white-space:nowrap}.sub{color:#555;margin-top:4px}ul{margin:0;padding-left:18px}li{margin:2px 0}.conf{color:#1a7f37;font-weight:bold}.chg{color:#b35900;font-weight:bold}.pend{color:#555}@page{margin:14mm}</style></head><body>'+
+    '<h1>'+esc(p.nome)+'</h1><div class="sub">'+esc(funcText(p))+' · '+esc(regText(p))+' · gerado em '+dlabel(t)+'/'+t.slice(0,4)+'</div>'+
+    '<h2>Combinados e regras</h2>'+(sn.length?'<ul>'+sn.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>':'<p>Nenhum combinado específico.</p>')+
+    '<h2>Valores</h2><p>'+esc(v.texto)+'</p>'+
+    '<h2>Escalas: '+it.length+' ('+nc+' confirmadas, '+(it.length-nc)+' pendentes de confirmação)</h2>'+(it.length?'<table><thead><tr><th>Data</th><th>Hora</th><th>Campeonato</th><th>Função</th><th>Jogo</th><th>Local</th><th>Situação</th>'+(v.fixo?'':'<th class="n">Cachê</th>')+'</tr></thead><tbody>'+rows+'</tbody></table>':'<p>Nenhuma escala no momento.</p>')+
+    '<p class="sub">Escalas pendentes de confirmação podem mudar.</p></body></html>';
+  var fr=document.createElement('iframe');fr.setAttribute('aria-hidden','true');fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
+  var d=fr.contentWindow.document;d.open();d.write(doc);d.close();
+  setTimeout(function(){try{fr.contentWindow.focus();fr.contentWindow.print();}catch(e){toast('Não consegui abrir a impressão.');}setTimeout(function(){fr.remove();},60000);},300);
+  toast('Na janela de impressão, escolha “Salvar como PDF”.');}
+
+/* Sedes: regras ligadas a lugares */
+function renderSedes(){var by={};function add(k,html){k=k.trim();if(!k)return;(by[k]=by[k]||[]).push(html);}
+  function who(n){return '<button class="linkish" data-person="'+esc(n)+'">'+esc(n)+'</button>';}
+  (S.prem.regras||[]).forEach(function(r){if(r.ativo===false||!r.lugares||!r.pessoa)return;var tx=Engine.ruleText(r);if(tx.indexOf(r.pessoa)===0)tx=tx.slice(r.pessoa.length);Engine.splitList(r.lugares).forEach(function(l){add(l,who(r.pessoa)+esc(tx));});});
+  pfMap((S.prem.coordSemG4||{}).mapa).forEach(function(x){add(x.v,who(x.n)+': coordenação UM sem G4 (Paulistão), prioridade pelo mando');});
+  S.people.forEach(function(p){if(p.ativo===false||!p.nome)return;if(p.clubeFixo)add(p.clubeFixo,who(p.nome)+': produção de campo fixa do clube');Engine.splitList(p.prioridades).forEach(function(x){if(Engine.norm(x)!=='g4')add(x,who(p.nome)+': prioridade no Paulistão');});});
+  Engine.splitList((S.prem.coordSemG4||{}).rodizio).forEach(function(c){add(c,'Coordenação sem G4 em rodízio entre os nomes da lista');});
+  var ks=Object.keys(by).sort(function(a,b){return a.localeCompare(b,'pt');});
+  $('sedeRules').innerHTML=ks.length?'<div class="list">'+ks.map(function(k){return '<div><b>'+esc(k)+'</b><br>'+by[k].join('<br>')+'</div>';}).join('')+'</div>':'<p class="note">Nenhuma regra cita sedes ou clubes.</p>';}
+$('sedeRules').addEventListener('click',function(e){var b=e.target.closest('[data-person]');if(b)openFicha(b.dataset.person);});
 
 /* ---------- seletores de detentores ---------- */
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.dpick button[data-dv]');if(!b)return;e.preventDefault();var on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on?'true':'false');var pk=b.closest('.dpick');
@@ -2875,39 +3067,6 @@ function peopleOrder(){return S.people.map(function(p,i){return i;}).sort(functi
 function regionOpts(v){return '<option value="">—</option>'+S.prem.regioesLista.map(function(r){return '<option'+(r===v?' selected':'')+'>'+esc(r)+'</option>';}).join('');}
 function phaseOpts(v){var o='<option value=""'+(v===''||v==null?' selected':'')+'>Sem limite</option>';Engine.C_PHASES.forEach(function(p,i){o+='<option value="'+i+'"'+(v!==''&&v!=null&&+v===i?' selected':'')+'>'+p+'</option>';});return o;}
 function sbOpts(v){return [['','Não'],['P','Paulistão'],['C','Copinha'],['todos','Os dois']].map(function(o){return '<option value="'+o[0]+'"'+((v||'')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('');}
-function renderPeople(){
-  var q=Engine.norm($('pSearch').value),names=S.people.map(function(p){return p.nome;}).filter(Boolean);
-  var dl='<datalist id="names">'+names.map(function(n){return '<option value="'+esc(n)+'">';}).join('')+'</datalist>';
-  var head='<thead><tr><th>Ativo</th><th>Nome</th><th>Funções</th><th>Região Copinha</th><th>Região Paulistão</th><th>Standby</th><th>Prioridades (Paulistão)</th><th title="Detentores para os quais a pessoa tem prioridade">Detentores preferidos</th><th title="Detentores para os quais a pessoa não pode ser escalada">Detentores bloqueados</th><th class="num" title="Jogos combinados no Paulistão (objetivo, não trava)">Meta Paulistão</th><th class="num" title="Jogos combinados na Copinha (objetivo, não trava)">Meta Copinha</th><th class="num">Externa por semana</th><th class="num">Base por semana</th><th>Parceiro Paulistão</th><th>Parceiro Copinha</th><th>Copinha até</th><th>Prioriza Copinha</th><th>Alternativa</th><th title="Profissional local: não entra na regra de equipe da mesma base">Local</th><th title="Clube cuja produção de campo esta pessoa faz sempre no Paulistão">Campo fixo do clube</th><th title="Pode fazer duas externas no mesmo dia">Pode dobrar</th><th title="Pessoas com quem evitar escalar no mesmo jogo">Evitar no mesmo jogo</th><th class="num" title="Jogos de monitoração no mesmo dia, mesmo que simultâneos. Vazio segue a premissa da base">Base: jogos por dia</th><th>Indisponível</th><th>E-mail</th><th></th></tr></thead>';
-  var lastG=-1,ncol=(head.match(/<th/g)||[]).length;
-  var body=peopleOrder().map(function(i){var p=S.people[i];
-    if(q&&Engine.norm(p.nome).indexOf(q)<0)return '';
-    var gi=fgroup(p),gh='';if(gi!==lastG){lastG=gi;gh='<tr class="grow"><td colspan="'+ncol+'">'+fgroupName(gi)+'</td></tr>';}
-    return gh+'<tr data-i="'+i+'"><td><input type="checkbox" data-f="ativo"'+(p.ativo!==false?' checked':'')+' aria-label="Ativo"></td>'+
-    '<td><input type="text" data-f="nome" value="'+esc(p.nome)+'" style="width:170px"></td>'+
-    '<td><div class="fchips">'+FUNCS.map(function(f){return '<button data-func="'+f[0]+'" aria-pressed="'+((p.funcoes||[]).indexOf(f[0])>=0)+'">'+f[1]+'</button>';}).join('')+'</div></td>'+
-    '<td><select data-f="regiaoC">'+regionOpts(p.regiaoC)+'</select></td><td><select data-f="regiaoP">'+regionOpts(p.regiaoP)+'</select></td>'+
-    '<td><select data-f="standby">'+sbOpts(p.standby)+'</select></td>'+
-    '<td><input type="text" data-f="prioridades" value="'+esc(p.prioridades)+'" style="width:190px"></td>'+
-    '<td>'+detPicker(Engine.splitList(p.detPref),detCat(),'data-pdet="detPref"')+'</td>'+
-    '<td>'+detPicker(Engine.splitList(p.detBloq),detCat(),'data-pdet="detBloq"')+'</td>'+
-    ['metaP','metaC','semanaExt','semanaBase'].map(function(k){return '<td class="num"><input type="number" min="0" data-f="'+k+'" value="'+esc(p[k])+'" placeholder="'+(k==='semanaExt'?S.prem.semanaExt:k==='semanaBase'?S.prem.semanaBase:'—')+'"></td>';}).join('')+
-    '<td><input type="text" list="names" data-f="parceiroP" value="'+esc(p.parceiroP)+'" style="width:150px"></td>'+
-    '<td><input type="text" list="names" data-f="parceiroC" value="'+esc(p.parceiroC)+'" style="width:150px"></td>'+
-    '<td><select data-f="copinhaAte">'+phaseOpts(p.copinhaAte)+'</select></td>'+
-    '<td><input type="checkbox" data-f="prioCopinha"'+(p.prioCopinha?' checked':'')+' aria-label="Prioriza Copinha"></td>'+
-    '<td><input type="checkbox" data-f="alternativa"'+(p.alternativa?' checked':'')+' aria-label="Alternativa"></td>'+
-    '<td><input type="checkbox" data-f="local"'+(p.local?' checked':'')+' aria-label="Profissional local"></td>'+
-    '<td><select data-f="clubeFixo">'+clubOpts(p.clubeFixo)+'</select></td>'+
-    '<td><input type="checkbox" data-f="dobra"'+(p.dobra?' checked':'')+' aria-label="Pode dobrar"> <input type="text" data-f="dobraRodadas" value="'+esc(p.dobraRodadas||'')+'" placeholder="todas as rodadas" title="Só nas rodadas do Paulistão indicadas (ex.: 7 ou 6, 7)" style="width:110px"></td>'+
- '<td><input type="text" list="names" data-f="evitar" value="'+esc(p.evitar||'')+'" style="width:160px"></td>'+
-    '<td class="num"><input type="number" min="1" data-f="baseCap" value="'+esc(p.baseCap==null?'':p.baseCap)+'" placeholder="padrão"></td>'+
- '<td><button class="btn small" data-avail="'+i+'">'+((p.indisp||[]).length?(p.indisp.length+' regra'+(p.indisp.length>1?'s':'')):'Definir')+'</button></td>'+
-    '<td><input type="text" data-f="email" value="'+esc(p.email||'')+'" placeholder="nome@empresa.com" style="width:200px"></td>'+
-    '<td><button class="btn small danger" data-del="'+i+'">Remover</button></td></tr>';
-  }).join('');
-  $('peopleTable').innerHTML=head+'<tbody>'+body+'</tbody>'+dl;
-}
 
 /* ---------- Jogos ---------- */
 function renderJogos(){
@@ -3033,28 +3192,28 @@ function renderPrem(){
     '<div class="lab">Detentores da Copinha<small>Lista para seleção nos jogos e nas pessoas. Separados por vírgula.</small></div><div><input type="text" data-p="detentoresC" value="'+esc((P.detentoresC||[]).join(', '))+'"></div>'+
     '<div class="lab">Detentores do Paulistão<small>Separados por vírgula.</small></div><div><input type="text" data-p="detentoresP" value="'+esc((P.detentoresP||[]).join(', '))+'"></div>'+
     (function(){var C=P.coordG4||{};return '<div class="lab">Coordenação UM nos jogos de G4 (Paulistão)<small>Só as pessoas da lista coordenam jogos de G4 (trava). As demais regras são prioridades, dentro da lista.</small></div><div><label class="row" style="margin:0 0 6px"><input type="checkbox" data-cg="ativo"'+(C.ativo?' checked':'')+'> Ativo</label>'+
-      '<div class="note" style="margin:0">Coordenadores de G4</div><input type="text" data-cg="lista" value="'+esc(C.lista||'')+'">'+
-      '<div class="note" style="margin:6px 0 0">Em todas as rodadas</div><input type="text" data-cg="sempre" value="'+esc(C.sempre||'')+'">'+
-      '<div class="note" style="margin:6px 0 0">Preferência por jogos em São Paulo (exceto G4 x G4)</div><input type="text" data-cg="prefSP" value="'+esc(C.prefSP||'')+'">'+
-      '<div class="note" style="margin:6px 0 0">Até a rodada <input type="number" min="0" data-cg="ateRodada" value="'+esc(C.ateRodada==null?4:C.ateRodada)+'">, nos fins de semana, prioridade para</div><input type="text" data-cg="cedoPri" value="'+esc(C.cedoPri||'')+'"><div class="note" style="margin:2px 0 0">sobre</div><input type="text" data-cg="cedoSec" value="'+esc(C.cedoSec||'')+'">'+
-      '<div class="note" style="margin:6px 0 0">Nas rodadas seguintes, quando houver 3 jogos de G4, prioridade para</div><input type="text" data-cg="tardePri" value="'+esc(C.tardePri||'')+'"><div class="note" style="margin:2px 0 0">sobre</div><input type="text" data-cg="tardeSec" value="'+esc(C.tardeSec||'')+'"></div>';})()+
-    (function(){var Q3=P.campoSemG4||{};return '<div class="lab">Produção de campo nos jogos sem G4 (Paulistão, base SP)<small>Só quem está na lista entra. Condições: “livre”, “fora da capital”, “fim de semana” ou “meio de semana”. Formato: Nome: condição; separados por ponto e vírgula. O que faltar fica vago.</small></div><div><label class="row" style="margin:0 0 6px"><input type="checkbox" data-cf="ativo"'+(Q3.ativo?' checked':'')+'> Ativo</label><input type="text" data-cf="regras" value="'+esc(Q3.regras||'')+'"></div>';})()+
+      '<div class="note" style="margin:0">Coordenadores de G4</div><div class="ro">'+esc((C.lista||'')||'—')+'</div>'+
+      '<div class="note" style="margin:6px 0 0">Em todas as rodadas</div><div class="ro">'+esc((C.sempre||'')||'—')+'</div>'+
+      '<div class="note" style="margin:6px 0 0">Preferência por jogos em São Paulo (exceto G4 x G4)</div><div class="ro">'+esc((C.prefSP||'')||'—')+'</div>'+
+      '<div class="note" style="margin:6px 0 0">Até a rodada <input type="number" min="0" data-cg="ateRodada" value="'+esc(C.ateRodada==null?4:C.ateRodada)+'">, nos fins de semana, prioridade para</div><div class="ro">'+esc((C.cedoPri||'')||'—')+'</div><div class="note" style="margin:2px 0 0">sobre</div><div class="ro">'+esc((C.cedoSec||'')||'—')+'</div>'+
+      '<div class="note" style="margin:6px 0 0">Nas rodadas seguintes, quando houver 3 jogos de G4, prioridade para</div><div class="ro">'+esc((C.tardePri||'')||'—')+'</div><div class="note" style="margin:2px 0 0">sobre</div><div class="ro">'+esc((C.tardeSec||'')||'—')+'</div></div>';})()+
+    (function(){var Q3=P.campoSemG4||{};return '<div class="lab">Produção de campo nos jogos sem G4 (Paulistão, base SP)<small>Só quem está na lista entra. Condições: “livre”, “fora da capital”, “fim de semana” ou “meio de semana”. Formato: Nome: condição; separados por ponto e vírgula. O que faltar fica vago.</small></div><div><label class="row" style="margin:0 0 6px"><input type="checkbox" data-cf="ativo"'+(Q3.ativo?' checked':'')+'> Ativo</label><div class="ro">'+esc((Q3.regras||'')||'—')+'</div></div>';})()+
     (function(){var Q=P.prodPlan||{};return '<div class="lab">Produção UM do Paulistão (1ª fase)<small>Plano por rodada. Jogos de G4: nome e quantos jogos quando há 4 jogos de G4 (com 3, cada um faz um). Jogos de G4 no interior vão primeiro para os nomes indicados. Em SP, os jogos sem G4 ficam com os nomes do plano e do grupo de complemento; no interior, com o time do interior.</small></div><div><label class="row" style="margin:0 0 6px"><input type="checkbox" data-pp="ativo"'+(Q.ativo?' checked':'')+'> Ativo</label>'+
       (Engine.prodG4Rules(P).length?'<div class="note" style="margin:0">Jogos de G4: definidos pelas regras de cota da aba Regras ('+esc(Engine.prodG4Rules(P).map(function(r){return Engine.ruleText(r);}).join('; '))+'). Este campo fica sem efeito.</div><input type="text" data-pp="g4" value="'+esc(Q.g4||'')+'" disabled>':'<div class="note" style="margin:0">Jogos de G4</div><input type="text" data-pp="g4" value="'+esc(Q.g4||'')+'">')+
-      '<div class="note" style="margin:6px 0 0">Sempre nos jogos de G4 mais próximos de São Paulo</div><input type="text" data-pp="perto" value="'+esc(Q.perto||'')+'">'+
-      '<div class="note" style="margin:6px 0 0">Jogos de G4 no interior, de preferência com</div><input type="text" data-pp="interiorG4" value="'+esc(Q.interiorG4||'')+'">'+
-      '<div class="note" style="margin:6px 0 0">Também fazem um jogo sem G4 por rodada (base SP)</div><input type="text" data-pp="semG4" value="'+esc(Q.semG4||'')+'">'+
+      '<div class="note" style="margin:6px 0 0">Sempre nos jogos de G4 mais próximos de São Paulo</div><div class="ro">'+esc((Q.perto||'')||'—')+'</div>'+
+      '<div class="note" style="margin:6px 0 0">Jogos de G4 no interior, de preferência com</div><div class="ro">'+esc((Q.interiorG4||'')||'—')+'</div>'+
+      '<div class="note" style="margin:6px 0 0">Também fazem um jogo sem G4 por rodada (base SP)</div><div class="ro">'+esc((Q.semG4||'')||'—')+'</div>'+
       '<label class="row" style="margin:6px 0 0"><input type="checkbox" data-pp="interiorSede"'+(Q.interiorSede!==false?' checked':'')+'> Jogo de G4 no interior sem ninguém do plano: produção UM com o time da sede (quando a regra das equipes da base não se aplica)</label>'+
-      '<div class="note" style="margin:6px 0 0">Completam os demais jogos sem G4 em SP (para limitar a rodadas: Nome (8))</div><input type="text" data-pp="poolSP" value="'+esc(Q.poolSP||'')+'"></div>';})()+
+      '<div class="note" style="margin:6px 0 0">Completam os demais jogos sem G4 em SP (para limitar a rodadas: Nome (8))</div><div class="ro">'+esc((Q.poolSP||'')||'—')+'</div></div>';})()+
     (function(){var C2=P.coordSemG4||{};return '<div class="lab">Coordenação UM dos jogos sem G4 (Paulistão)<small>Prioridade pelo mando: Nome: clube mandante; separados por ponto e vírgula. Nas cidades do rodízio, os nomes da lista se revezam.</small></div><div><label class="row" style="margin:0 0 6px"><input type="checkbox" data-cs="ativo"'+(C2.ativo?' checked':'')+'> Ativo</label>'+
-      '<div class="note" style="margin:0">Prioridades</div><input type="text" data-cs="mapa" value="'+esc(C2.mapa||'')+'">'+
+      '<div class="note" style="margin:0">Prioridades</div><div class="ro">'+esc((C2.mapa||'')||'—')+'</div>'+
       '<div class="note" style="margin:6px 0 0">Cidades em rodízio</div><input type="text" data-cs="rodizio" value="'+esc(C2.rodizio||'')+'"></div>';})()+
     (function(){var M=P.planoMon||{};return '<div class="lab">Plano de monitoração do Paulistão (1ª fase)<small>Distribui a monitoração por rodada. Nos jogos de G4, a coordenação de conteúdo vem da lista de G4 e o produtor de base fica em aberto até a definição dos horários; no jogo entre dois G4, os dois primeiros da lista se sobrepõem na coordenação de conteúdo. Formato: Nome: jogos por rodada; separados por ponto e vírgula.</small></div><div><label class="row" style="margin:0 0 6px"><input type="checkbox" data-pm="ativo"'+(M.ativo?' checked':'')+'> Ativo</label>'+
       '<label class="row" style="margin:0 0 6px"><input type="checkbox" data-pm="baseG4Aberta"'+(M.baseG4Aberta!==false?' checked':'')+'> Jogos de G4 também têm produtor de base, em aberto até a definição dos horários</label>'+
-      '<div class="note" style="margin:0">Coordenação de conteúdo nos jogos de G4</div><input type="text" data-pm="g4" value="'+esc(M.g4||'')+'">'+
-      '<div class="note" style="margin:6px 0 0">Demais jogos</div><input type="text" data-pm="demais" value="'+esc(M.demais||'')+'">'+
-      '<div class="note" style="margin:6px 0 0">Jogo que sobra: até a rodada <input type="number" min="0" data-pm="extraAte" value="'+esc(M.extraAte==null?4:M.extraAte)+'"> alterna entre</div><input type="text" data-pm="extraAlterna" value="'+esc(M.extraAlterna||'')+'">'+
-      '<div class="note" style="margin:6px 0 0">Nas rodadas seguintes, completa</div><input type="text" data-pm="extraDepois" value="'+esc(M.extraDepois||'')+'"></div>';})()+
+      '<div class="note" style="margin:0">Coordenação de conteúdo nos jogos de G4</div><div class="ro">'+esc((M.g4||'')||'—')+'</div>'+
+      '<div class="note" style="margin:6px 0 0">Demais jogos</div><div class="ro">'+esc((M.demais||'')||'—')+'</div>'+
+      '<div class="note" style="margin:6px 0 0">Jogo que sobra: até a rodada <input type="number" min="0" data-pm="extraAte" value="'+esc(M.extraAte==null?4:M.extraAte)+'"> alterna entre</div><div class="ro">'+esc((M.extraAlterna||'')||'—')+'</div>'+
+      '<div class="note" style="margin:6px 0 0">Nas rodadas seguintes, completa</div><div class="ro">'+esc((M.extraDepois||'')||'—')+'</div></div>';})()+
     '<div class="lab">Coordenação de conteúdo trabalha da base<small>Padrão para todos os jogos: da base, acompanha mais de um jogo por dia se não forem simultâneos, sem trava de região. Num jogo específico, arraste o cartão para a coluna da externa.</small></div><div><input type="checkbox" data-p="conteudoRemoto"'+(P.conteudoRemoto!==false?' checked':'')+'></div>'+
     '<div class="lab">Equipe do jogo sai toda da mesma base<small>Coordenação UM, produção UM e produção de campo de um jogo vêm da mesma base. Profissionais marcados como locais não entram nessa conta.</small></div><div><input type="checkbox" data-p="mesmaBase"'+(P.mesmaBase!==false?' checked':'')+'></div>'+
     '<div class="lab">Jogos de G4 no interior (Paulistão)<small>De onde pode sair a equipe quando um G4 joga fora da região SP. Jogos de G4 em SP sempre usam a equipe de SP.</small></div><div><select data-p="g4Interior">'+[['ambos','Equipe de SP; sem ela, equipe da sede'],['sp','Sempre equipe de SP'],['sede','Só equipe da sede']].map(function(o){return '<option value="'+o[0]+'"'+(Engine.g4Mode(P)===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div>'+
@@ -3068,8 +3227,8 @@ function renderPrem(){
     '<div class="lab">Escalas definidas no planejamento<small>Uma por linha: Rodada (opcional) | Mandante x Visitante | Função | Pessoa. Valem como escala fixa do plano, mesmo fora das funções habilitadas, e acompanham o jogo se a data mudar.</small></div><div><textarea data-p="escalasDefinidas" rows="3" style="min-height:70px;font-family:var(--body);font-size:14px">'+esc(P.escalasDefinidas||'')+'</textarea></div>'+
     '<div class="lab">Datas provisórias por campeonato<small>Todos os jogos do campeonato marcado aparecem com “data provisória”, com a janela provável (sáb ou dom; ter, qua ou qui). Um jogo específico pode ser marcado como confirmado em “Funções e mais”.</small></div><div><label class="row" style="margin:0"><span><input type="checkbox" data-pc="P"'+((P.provComp||{}).P?' checked':'')+'> Paulistão</span><span><input type="checkbox" data-pc="C"'+((P.provComp||{}).C?' checked':'')+'> Copinha</span></label></div>'+
     '<div class="lab">Base em aberto nos jogos com times a definir<small>Jogos ainda TBD (previsões da Copinha e do mata-mata) ficam com a vaga de base “a definir”, sem escala automática.</small></div><div><input type="checkbox" data-p="baseTBDAberta"'+(P.baseTBDAberta!==false?' checked':'')+'></div>'+
-    '<div class="lab">Dobra de preferência perto de São Paulo<small>Prioridade, não trava: para as pessoas indicadas, a dobra fica de preferência com dois jogos na capital ou perto dela, e quem precisa viajar fica com um jogo só. Distância aproximada em km.</small></div><div><label class="row" style="margin:0 0 6px"><input type="checkbox" data-p="dobraPerto"'+(P.dobraPerto!==false?' checked':'')+'> Ativo, até <input type="number" min="0" step="5" data-p="dobraKm" value="'+(P.dobraKm==null?60:P.dobraKm)+'"> km</label><input type="text" data-p="dobraPertoLista" value="'+esc(P.dobraPertoLista||'')+'" placeholder="nomes separados por vírgula"></div>'+
-    '<div class="lab">Produção executiva com prioridade nos jogos G4 x G4</div><div><input type="text" data-p="execG4x2" value="'+esc(P.execG4x2||'')+'"></div>'+
+    '<div class="lab">Dobra de preferência perto de São Paulo<small>Prioridade, não trava: para as pessoas indicadas, a dobra fica de preferência com dois jogos na capital ou perto dela, e quem precisa viajar fica com um jogo só. Distância aproximada em km.</small></div><div><label class="row" style="margin:0 0 6px"><input type="checkbox" data-p="dobraPerto"'+(P.dobraPerto!==false?' checked':'')+'> Ativo, até <input type="number" min="0" step="5" data-p="dobraKm" value="'+(P.dobraKm==null?60:P.dobraKm)+'"> km</label><div class="ro">'+esc((P.dobraPertoLista||'')||'—')+'</div></div>'+
+    '<div class="lab">Produção executiva com prioridade nos jogos G4 x G4</div><div><div class="ro">'+esc((P.execG4x2||'')||'—')+'</div></div>'+
     '<div class="lab">Rodadas do Paulistão sem dobra<small>Nos dias dessas rodadas ninguém faz duas externas, mesmo quem pode dobrar. Números separados por vírgula.</small></div><div><input type="text" data-p="semDobra" value="'+esc(P.semDobra||'')+'" placeholder="ex.: 8"></div>'+
     '<div class="lab">Base: jogos por pessoa no dia</div><div><input type="number" min="1" data-p="baseMax" value="'+P.baseMax+'"></div>'+
     '<div class="lab">Base: janela de monitoramento<small>Minutos antes e depois do início. Jogos com janelas que se cruzam contam como simultâneos.</small></div><div><input type="number" min="0" data-p="baseAntes" value="'+P.baseAntes+'"> antes <input type="number" min="0" data-p="baseDepois" value="'+P.baseDepois+'"> depois</div>'+
@@ -3083,10 +3242,11 @@ function renderPrem(){
   var R=P.regioesLista;
   $('travelTable').innerHTML='<thead><tr><th>Horas de viagem</th>'+R.map(function(r){return '<th class="num">'+esc(r)+'</th>';}).join('')+'</tr></thead><tbody>'+R.map(function(a,i){return '<tr><td><b>'+esc(a)+'</b></td>'+R.map(function(b,j){if(j<i)return '<td class="num" style="color:var(--muted)">'+Engine.travelH(a,b,P)+'</td>';if(i===j)return '<td class="num">'+Engine.travelH(a,b,P)+'</td>';return '<td class="num"><input type="number" step="0.5" min="0" data-tr="'+esc(a+'|'+b)+'" value="'+Engine.travelH(a,b,P)+'"></td>';}).join('')+'</tr>';}).join('')+'</tbody>';
   var W=[['tag','Bate com a prioridade da pessoa (Paulistão)'],['partner','Parceiro da Copinha já na outra função do jogo'],['partnerP','Parceiro do Paulistão já na outra função do jogo'],['regiaoC','Copinha na própria região'],['foraC','Copinha fora da região'],['foraP','Paulistão fora da região'],['foraG4','Paulistão G4 com pessoa de fora de SP'],['campoPaulistaCopinha','Produtor de campo do Paulistão na produção de campo da Copinha'],['prioCopinha','Quem prioriza Copinha escalado no Paulistão durante a fase dele'],['reserva','Usar alguém que tem prioridade em outro jogo do mesmo dia'],['mataMataCopinha','Equipe de mata-mata (F, SF, QF) em jogo de oitavas em diante'],['mesmaRodada','Por jogo que a pessoa já fez na mesma rodada do Paulistão'],['baseSecundaria','Pessoa da base secundária da sede'],['semDupla','Coordenador cuja base não tem produtor disponível para o mesmo jogo'],['detentor','Pessoa com prioridade para um detentor do jogo'],['clubeFixo','Produção de campo fixa do clube no jogo do clube'],['g4Sempre','Coordenador de G4 que precisa estar em todas as rodadas'],['g4SP','Coordenador de G4 com preferência por jogos em São Paulo'],['g4Ordem','Prioridade entre coordenadores de G4 por rodada'],['coordClube','Coordenador com prioridade no jogo do clube mandante'],['evitar','Duas pessoas que devem evitar o mesmo jogo'],['execG4x2','Prioridade na produção executiva do G4 x G4'],['dobraLonge','Dobra longe de São Paulo para quem está na lista'],['equipe','Ordem das equipes da base (multiplicado pela posição)'],['equipeCidade','Equipe da base na sua cidade prioritária'],['rodizio','Coordenador do rodízio (Indaiatuba e Capivari), menos 30 por vez já feita'],['dobra','Segunda externa no mesmo dia (quem pode dobrar)'],['meta','Por jogo de atraso em relação ao ritmo da meta da pessoa'],['metaBatida','Pessoa que já atingiu a meta no campeonato'],['alternativa','Pessoa marcada como alternativa'],['carga','Por escala já feita (equilibra a carga)']];
+  renderCache();
   $('weightForm').innerHTML=W.map(function(w){return '<div class="lab">'+w[1]+'</div><div><input type="number" data-w="'+w[0]+'" value="'+(P.pesos[w[0]]!=null?P.pesos[w[0]]:DEFAULT_PREMISSAS.pesos[w[0]])+'"></div>';}).join('');
 }
 
-function renderAll(){if($('dlgPerson').open)renderFichaInfo();renderDirty();renderFilters();renderStrip();renderDays();renderResumo();renderSemana();renderPeople();if(!skipGames)renderJogos();renderPrem();renderVersoes();renderAgenda();renderRanking();renderRegras();
+function renderAll(){if($('dlgPerson').open){renderFichaInfo();renderFichaSum();}renderDirty();renderFilters();renderStrip();renderDays();renderResumo();renderSemana();renderPeople();if(!skipGames)renderJogos();renderPrem();renderVersoes();renderAgenda();renderRanking();renderRegras();renderSedes();
   $('sub').textContent='Paulistão e Copinha'+(games.length?', '+dlabel(games[0].date)+' a '+dlabel(games[games.length-1].date)+'/'+games[games.length-1].date.slice(0,4):'');}
 
 /* ---------- exportação ---------- */
@@ -3119,9 +3279,9 @@ function downloadXlsx(){
 }
 
 /* ---------- eventos ---------- */
-function showTab(name){if(name==='jogos')renderJogos();document.querySelectorAll('nav.tabs button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.tab===name?'true':'false');});document.querySelectorAll('section.view').forEach(function(v){v.classList.toggle('on',v.id==='v-'+name);});}
+function showTab(name){name=({resumo:'pessoas',regras:'pessoas',premissas:'avancado'})[name]||name;if(name==='jogos'||name==='sedes')renderJogos();document.querySelectorAll('nav.tabs button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.tab===name?'true':'false');});document.querySelectorAll('section.view').forEach(function(v){v.classList.toggle('on',v.id==='v-'+name);});}
 document.querySelector('nav.tabs').addEventListener('click',function(e){var b=e.target.closest('button[data-tab]');if(!b)return;if(location.hash!=='#'+b.dataset.tab)location.hash=b.dataset.tab;else showTab(b.dataset.tab);});
-window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if($('v-'+h))showTab(h);});
+window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if($('v-'+h)||/^(resumo|regras|premissas)$/.test(h))showTab(h);});
 $('strip').addEventListener('click',function(e){var b=e.target.closest('.day-col');if(!b)return;var d=b.dataset.day;
   if(d<filt.from||d>filt.to){filt.from=dayKeys()[0];filt.to=dayKeys().slice(-1)[0];renderFilters();renderDays();}
   var el=$('day-'+d);if(el)el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});else toast('Nenhum jogo desse dia com os filtros atuais.');});
@@ -3195,7 +3355,7 @@ $('peopleTable').addEventListener('click',function(e){
 $('peopleTable').addEventListener('change',personChange);
 $('peopleRegion').addEventListener('change',personChange);
 $('pSearch').addEventListener('input',renderPeople);
-$('btnAddPerson').addEventListener('click',function(){S.people.unshift({nome:'Nova pessoa',funcoes:[],regiaoC:'SP',regiaoP:'SP',prioridades:'',metaP:'',metaC:'',indisp:[],email:'',local:false,clubeFixo:'',dobra:false,detPref:'',detBloq:'',semanaExt:'',semanaBase:'',parceiroC:'',parceiroP:'',copinhaAte:'',prioCopinha:false,alternativa:false,standby:'',ativo:true});$('pSearch').value='';recompute();var inp=$('peopleTable').querySelector('tr[data-i="0"] input[data-f="nome"]');if(inp){inp.focus();inp.select();}});
+$('btnAddPerson').addEventListener('click',function(){S.people.unshift({nome:'Nova pessoa',funcoes:[],regiaoC:'SP',regiaoP:'SP',prioridades:'',metaP:'',metaC:'',indisp:[],email:'',local:false,clubeFixo:'',dobra:false,detPref:'',detBloq:'',semanaExt:'',semanaBase:'',parceiroC:'',parceiroP:'',copinhaAte:'',prioCopinha:false,alternativa:false,standby:'',ativo:true});$('pSearch').value='';recompute();openFicha('Nova pessoa');var inp=$('fpForm').querySelector('input[data-f="nome"]');if(inp){inp.focus();inp.select();}});
 
 $('btnSaveV').addEventListener('click',function(){var n=$('vName').value.trim()||('Versão '+dlabel(today())+' '+new Date().toTimeString().slice(0,5));S.versions=S.versions||[];var v=snapshot(n);S.versions.push(v);$('vName').value='';
   if($('vFix').checked){S.fixed=clone(v.assign);recompute();toast('Versão salva e escala fixada.');}else{save();renderVersoes();toast('Versão salva.');}});
@@ -3374,6 +3534,12 @@ if(!S.prem.migRegras5){S.prem.migRegras5=1;(function(){
   var P=S.prem;P.regras=P.regras||[];
   if(!P.regras.some(function(x){return x.id==='rFolgaVC';}))P.regras.push({id:'rFolgaVC',tipo:'folgaSeparada',pessoas:'Virgilio Dias, Conrado Ferrato',funcao:'',comp:'',ativo:true,de:'',ate:''});
 })();}
+if(!S.prem.migValores1){S.prem.migValores1=1;setNonEngine(function(o){
+  o.prem.migValores1=1;
+  if(!o.prem.cache)o.prem.cache={P12:{coord:1000,prod:450,campo:450,local:450},P3:{coord:650,prod:450,campo:450,local:450},C:{coord:600,prod:400,campo:400,local:400}};
+  var FX={'Everton Geniseli':'4500','Ana Fernandes':'4500','Felipe Mazmanian':'4500','André Galindo':'4500; 2500','Douglas Vieira':'4500; 2500','Virgilio Dias':'4500','Conrado Ferrato':'4500; 2500'};
+  (o.people||[]).forEach(function(p){if(FX[p.nome]&&!p.fixo)p.fixo=FX[p.nome];});
+});}
 if(!S.prem.migRegras6){S.prem.migRegras6=1;(function(){
   var P=S.prem;P.regras=P.regras||[];
   S.people.forEach(function(p){if(['Marcelo Silva','Marcelo Gabrielli'].indexOf(p.nome)>=0)p.descansoMin=2;});
@@ -3383,7 +3549,7 @@ if(!S.prem.migRegras6){S.prem.migRegras6=1;(function(){
 }
 migrate();
 recompute();
-var h=location.hash.slice(1);if($('v-'+h))showTab(h);
+var h=location.hash.slice(1);if($('v-'+h)||/^(resumo|regras|premissas)$/.test(h))showTab(h);
 $('aiPanel').classList.add('hide');
 if(window.claude&&window.claude.use){
   window.claude.use('sample').then(function(s){if(!s)return;sample=s;$('aiPanel').classList.remove('hide');
