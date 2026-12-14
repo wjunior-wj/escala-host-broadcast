@@ -1297,6 +1297,7 @@ var Engine = (function () {
     else if (r.tipo === 'ordem') { var x = numOr(r.posDe, 1), y = Math.max(x, numOr(r.posAte, x)); t = who + ' faz ' + (y > x ? 'do ' + x + 'º ao ' + y + 'º jogo' : 'o ' + x + 'º jogo') + ' de cada dia'; }
     else if (r.tipo === 'folga') { var ds = (r.dias || []).map(Number).sort(); t = 'Folga de quem faz ' + (r.funcao ? ROLE_LABEL[r.funcao] : 'qualquer função') + ' só ' + (ds.join(',') === '1,2,3,4,5' ? 'de segunda a sexta' : ds.length ? 'em ' + ds.map(function (d) { return WD_NAME[d]; }).join(', ') : 'em nenhum dia'); ctx = cp; }
     else if (r.tipo === 'soEm') t = who + ' só trabalha em ' + (r.lugares || '(escolha os lugares)');
+    else if (r.tipo === 'prefere') t = who + ' tem preferência' + (r.lugares ? ' nos jogos de ' + r.lugares : '');
     else t = 'Regra';
     if (ctx) t += ', ' + ctx;
     if (r.de || r.ate) t += ' (' + (r.de && r.ate ? 'de ' + ddmmR(r.de) + ' a ' + ddmmR(r.ate) : r.de ? 'a partir de ' + ddmmR(r.de) : 'até ' + ddmmR(r.ate)) + ')';
@@ -1305,7 +1306,8 @@ var Engine = (function () {
   function placeMatch(list, g) {
     var tags = String(list || '').split(/[,;]/).map(norm).filter(Boolean); if (!tags.length) return true;
     var place = norm(g.city) + ' | ' + norm(g.stadium), h = norm(g.home), a = norm(g.away);
-    return tags.some(function (t) { return (t === 'g4' && g.g4) || t === h || t === a || place.indexOf(t) >= 0; });
+    function team(x, t) { return x === t || (' ' + x + ' ').indexOf(' ' + t + ' ') >= 0; }
+    return tags.some(function (t) { return (t === 'g4' && g.g4) || team(h, t) || team(a, t) || place.indexOf(t) >= 0; });
   }
   function activeRules(P) { return (P.regras || []).filter(function (r) { return r && r.tipo && r.ativo !== false; }); }
   function ruleOn(r, g) { return (!r.de || g.date >= r.de) && (!r.ate || g.date <= r.ate) && (!r.comp || r.comp === g.comp); }
@@ -1334,7 +1336,7 @@ var Engine = (function () {
     var defByPerson = {}; (function () { var gu = {}; games.forEach(function (g) { gu[g.uid] = g; }); Object.keys(planLocks).forEach(function (k) { var nm = planLocks[k]; if (!nm || nm === '__vago__') return; var g = gu[k.split('|')[0]]; if (!g) return; if (isRemote({ role: k.split('|')[1], game: g }, P)) return; (defByPerson[nm] = defByPerson[nm] || []).push(g); }); })();
     if (opts.skipComps) { var cu = {}; games.forEach(function (g) { cu[g.uid] = g.comp; }); Object.keys(planLocks).forEach(function (k) { if (opts.skipComps[cu[k.split('|')[0]]]) delete planLocks[k]; }); }
     locks = Object.assign({}, planLocks, locks);
-    var W = Object.assign({ tag: 50, partner: 25, partnerP: 15, regiaoC: 40, foraC: -30, foraP: -10, foraG4: -40, prioCopinha: -60, reserva: -35, alternativa: -20, carga: -2, mataMataCopinha: 20, campoPaulistaCopinha: 30, mesmaRodada: -30, ranking: 40, meta: 15, metaBatida: -5, baseSecundaria: -60, semDupla: -90, detentor: 45, clubeFixo: 300, dobra: -40, g4Sempre: 150, g4SP: 60, g4Ordem: 40, coordClube: 150, rodizio: 90, evitar: -120, execG4x2: 100, equipe: 120, dobraLonge: -80, equipeCidade: 150, ultimo: -1000, regraCota: 200, regraOrdem: 300, soEm: -80, local: 60 }, P.pesos || {});
+    var W = Object.assign({ tag: 50, partner: 25, partnerP: 15, regiaoC: 40, foraC: -30, foraP: -10, foraG4: -40, prioCopinha: -60, reserva: -35, alternativa: -20, carga: -2, mataMataCopinha: 20, campoPaulistaCopinha: 30, mesmaRodada: -30, ranking: 40, meta: 15, metaBatida: -5, baseSecundaria: -60, semDupla: -90, detentor: 45, clubeFixo: 300, dobra: -40, g4Sempre: 150, g4SP: 60, g4Ordem: 40, coordClube: 150, rodizio: 90, evitar: -120, execG4x2: 100, equipe: 120, dobraLonge: -80, equipeCidade: 150, ultimo: -1000, regraCota: 200, regraOrdem: 300, soEm: -80, local: 60, regraPref: 150 }, P.pesos || {});
     var compIdx = {}, compTot = { C: 0, P: 0 };
     games.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start; }).forEach(function (g) { compIdx[g.uid] = compTot[g.comp]; compTot[g.comp]++; });
     var roundFirst = {};
@@ -1731,6 +1733,7 @@ var Engine = (function () {
         if (r0.tipo === 'ultimo') add(W.ultimo, 'regra: só em último caso');
         else if (r0.tipo === 'cota') { var c0 = cotaN(p, r0, g); if (c0 != null && c0 < numOr(r0.n, 1)) add(W.regraCota, 'regra: ' + ruleText(r0) + ' (' + c0 + ' até agora)'); }
         else if (r0.tipo === 'soEm' && r0.trava === false && !placeMatch(r0.lugares, g)) add(W.soEm, 'regra: prefere ' + r0.lugares);
+        else if (r0.tipo === 'prefere' && placeMatch(r0.lugares, g)) add(W.regraPref, 'regra: ' + ruleText(r0));
       });
       var oh = ordemHit(p, slot); if (oh) add(W.regraOrdem, 'regra: ' + ruleText(oh)); else if (ordemLater(p, slot)) add(-W.regraOrdem / 2, 'guardado por regra para um jogo seguinte do dia');
       add(W.carga * st[p.nome].total, st[p.nome].total + ' escalas já feitas');
@@ -2066,7 +2069,7 @@ var SH={db:null,user:null,on:false,ro:false,stale:false,applying:false,last:{},l
 function stable(o){if(Array.isArray(o))return '['+o.map(stable).join(',')+']';if(o&&typeof o==='object'){return '{'+Object.keys(o).sort().filter(function(k){return o[k]!==undefined;}).map(function(k){return JSON.stringify(k)+':'+stable(o[k]);}).join(',')+'}';}return JSON.stringify(o===undefined?null:o);}
 var GAME_FIELDS=['uid','comp','fase','date','time','city','stadium','home','away','status','g4Mode','qtd','hist','detentores','origem','importancia','contLocal','dataProv'];
 function stripGame(g){var o={};GAME_FIELDS.forEach(function(f){if(g[f]!==undefined)o[f]=g[f];});return o;}
-var CODE_VERSION=20261213.1;
+var CODE_VERSION=20261213.3;
 function shParts(){return {config:{prem:S.prem},people:{people:S.people},state:{fixed:S.fixed||{},frozen:S.frozen||{},pendente:!!S.pendente,pendenteComp:S.pendenteComp||{},v3:S.v3||0,lk2:1},applied:{json:S.appliedJSON||''}};}
 function kid(k){return k.replace(/\|/g,'~');}function unkid(k){return k.replace(/~/g,'|');}
 var KEYED={locks:function(){return S.locks||(S.locks={});},confirm:function(){return S.confirm||(S.confirm={});}};
@@ -2568,7 +2571,7 @@ $('rankGrid').addEventListener('change',function(e){if(e.target.dataset.add===un
 $('impForm').addEventListener('change',function(e){var k=e.target.dataset.imp;if(!k)return;S.prem.importancia[k]=Math.max(0,Math.min(10,+e.target.value||0));recompute();});
 
 /* ---------- regras configuráveis ---------- */
-var RULE_TYPES=[['cota','Cota de jogos (por rodada, dia ou semana)'],['ultimo','Só em último caso'],['ordem','Ordem no dia (jogo nº)'],['folga','Dias em que a folga pode cair'],['soEm','Só trabalha em certos lugares']];
+var RULE_TYPES=[['cota','Cota de jogos (por rodada, dia ou semana)'],['ultimo','Só em último caso'],['ordem','Ordem no dia (jogo nº)'],['folga','Dias em que a folga pode cair'],['soEm','Só trabalha em certos lugares'],['prefere','Preferência por função (e lugares)']];
 var RULE_FUNCS=[['','Qualquer função'],['coord','Coord. UM'],['prod','Prod. UM'],['campo','Prod. campo'],['base','Base'],['conteudo','Coord. conteúdo'],['exec','Prod. executiva']];
 function ruleId(){return 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function renameInRules(old,nw){(S.prem.regras||[]).forEach(function(r){if(r.pessoa===old)r.pessoa=nw;});}
@@ -2588,6 +2591,7 @@ function renderRegras(){
     else if(r.tipo==='ultimo')f=pSel(r)+fSel(r)+cSel(r);
     else if(r.tipo==='ordem')f=pSel(r)+fSel(r)+cSel(r)+nIn('posDe','Do jogo nº',r)+nIn('posAte','Até o jogo nº',r);
     else if(r.tipo==='folga')f=fSel(r)+cSel(r)+'<label style="grid-column:1/-1">Dias em que a folga pode cair<span class="wdays">'+[1,2,3,4,5,6,0].map(function(d){return '<label><input type="checkbox" data-rdia="'+d+'"'+((r.dias||[]).map(Number).indexOf(d)>=0?' checked':'')+'> '+WD[d]+'</label>';}).join('')+'</span></label>';
+    else if(r.tipo==='prefere')f=pSel(r)+fSel(r)+cSel(r)+'<label style="grid-column:span 2">Só nos jogos de (opcional)<input type="text" data-r="lugares" value="'+esc(r.lugares||'')+'" placeholder="cidades, clubes ou estádios; vazio = todos"></label>';
     else if(r.tipo==='soEm')f=pSel(r)+fSel(r)+cSel(r)+'<label style="grid-column:span 2">Cidades, clubes ou estádios<input type="text" data-r="lugares" value="'+esc(r.lugares||'')+'" placeholder="separados por vírgula"></label>'+trv(r,'É trava (fora disso, nunca)');
     return '<div class="rule'+(r.ativo===false?' off':'')+'" data-ri="'+i+'"><div class="rule-h"><b>'+esc(Engine.ruleText(r))+'</b><span class="row" style="margin:0"><label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-r="ativo"'+(r.ativo!==false?' checked':'')+'> Ativa</label><button class="btn small danger" data-rdel="'+i+'">Excluir</button></span></div><div class="fgrid">'+f+dIn(r)+'</div></div>';
   }).join(''):'<p class="note">Nenhuma regra ainda. Escolha o tipo e clique em Nova regra.</p>';
@@ -2600,7 +2604,7 @@ function renderRegras(){
     (ob.length?'<h3>Observações</h3><div class="list">'+ob.map(function(p){return '<div>'+who(p)+': '+esc(p.obs)+'</div>';}).join('')+'</div>':'');
 }
 $('btnAddRule').addEventListener('click',function(){var t=$('rgTipo').value;var r={id:ruleId(),tipo:t,ativo:true,pessoa:'',funcao:t==='ordem'||t==='folga'?'base':'',comp:'',de:'',ate:''};
-  if(t==='cota'){r.escopo='todos';r.periodo='rodada';r.n=1;r.nMax='';r.trava=true;}if(t==='ordem'){r.posDe=1;r.posAte=1;}if(t==='folga')r.dias=[1,2,3,4,5];if(t==='soEm'){r.lugares='';r.trava=true;}
+  if(t==='cota'){r.escopo='todos';r.periodo='rodada';r.n=1;r.nMax='';r.trava=true;}if(t==='ordem'){r.posDe=1;r.posAte=1;}if(t==='folga')r.dias=[1,2,3,4,5];if(t==='soEm'){r.lugares='';r.trava=true;}if(t==='prefere')r.lugares='';
   (S.prem.regras=S.prem.regras||[]).push(r);recompute();});
 $('rulesList').addEventListener('change',function(e){var el=e.target,c=el.closest('[data-ri]');if(!c)return;var r=S.prem.regras[+c.dataset.ri];if(!r)return;
   if(el.dataset.rdia!==undefined){var d=+el.dataset.rdia;r.dias=(r.dias||[]).map(Number).filter(function(x){return x!==d;});if(el.checked)r.dias.push(d);r.dias.sort();}
@@ -3291,6 +3295,22 @@ if(!S.prem.migRegras1){S.prem.migRegras1=1;(function(){
    {id:'rPedro',tipo:'soEm',pessoa:'Pedro Reis',funcao:'campo',comp:'C',lugares:'Presidente Prudente',trava:true},
    {id:'rRafael',tipo:'soEm',pessoa:'Rafael Bento',funcao:'campo',comp:'C',lugares:'Votuporanga',trava:true}
   ].forEach(function(r){if(!P.regras.some(function(x){return x.id===r.id;}))P.regras.push(Object.assign({ativo:true,de:'',ate:''},r));});
+})();}
+if(!S.prem.migRegras2){S.prem.migRegras2=1;(function(){
+  var P=S.prem,q=function(n){return S.people.filter(function(p){return Engine.norm(p.nome)===Engine.norm(n);})[0];};
+  var g=q('Marcelo Gabrielli');if(g){g.parceiroC='Marcelo Silva';['C-coord','C-prod'].forEach(function(f){if(g.funcoes.indexOf(f)<0)g.funcoes.push(f);});}
+  var L='São Carlos, Araras, Jaú';P.regras=P.regras||[];
+  [{id:'rSilvaCoord',tipo:'prefere',pessoa:'Marcelo Silva',funcao:'coord',comp:'C',lugares:L},
+   {id:'rGabrielliProd',tipo:'prefere',pessoa:'Marcelo Gabrielli',funcao:'prod',comp:'C',lugares:L}
+  ].forEach(function(r){if(!P.regras.some(function(x){return x.id===r.id;}))P.regras.push(Object.assign({ativo:true,de:'',ate:''},r));});
+})();}
+if(!S.prem.migRegras3){S.prem.migRegras3=1;(function(){
+  // prioridades da coordenação na Copinha (clube que acompanha e sede)
+  var P=S.prem;P.regras=P.regras||[];
+  [['rCopDermival','Dermival Balbino','Corinthians, Sorocaba'],['rCopBottini','Carlos Bottini','Vasco, Mogi das Cruzes'],['rCopMario','Mario Mendes','Fluminense, Osasco'],
+   ['rCopMorel','Rodrigo Morel','Internacional, Taubaté'],['rCopMarcio','Márcio Pereira','Cruzeiro, Santo André'],['rCopVerardo','Marcelo Verardo','Palmeiras, Barueri'],
+   ['rCopBelo','Osvaldo Belo','Ceará, Guarulhos'],['rCopZazzera','Marcelo Zazzera','Sport, Nacional, Nicolau Alayon']
+  ].forEach(function(x){if(!P.regras.some(function(r){return r.id===x[0];}))P.regras.push({id:x[0],tipo:'prefere',pessoa:x[1],funcao:'coord',comp:'C',lugares:x[2],ativo:true,de:'',ate:''});});
 })();}
 }
 migrate();
