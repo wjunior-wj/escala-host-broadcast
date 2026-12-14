@@ -2164,7 +2164,7 @@ var SH={db:null,user:null,on:false,ro:false,stale:false,applying:false,last:{},l
 function stable(o){if(Array.isArray(o))return '['+o.map(stable).join(',')+']';if(o&&typeof o==='object'){return '{'+Object.keys(o).sort().filter(function(k){return o[k]!==undefined;}).map(function(k){return JSON.stringify(k)+':'+stable(o[k]);}).join(',')+'}';}return JSON.stringify(o===undefined?null:o);}
 var GAME_FIELDS=['uid','comp','fase','date','time','city','stadium','home','away','status','g4Mode','qtd','hist','detentores','origem','importancia','contLocal','dataProv'];
 function stripGame(g){var o={};GAME_FIELDS.forEach(function(f){if(g[f]!==undefined)o[f]=g[f];});return o;}
-var CODE_VERSION=20261214.3;
+var CODE_VERSION=20261214.4;
 function shParts(){return {config:{prem:S.prem},people:{people:S.people},state:{fixed:S.fixed||{},frozen:S.frozen||{},pendente:!!S.pendente,pendenteComp:S.pendenteComp||{},v3:S.v3||0,lk2:1},applied:{json:S.appliedJSON||''}};}
 function kid(k){return k.replace(/\|/g,'~');}function unkid(k){return k.replace(/~/g,'|');}
 var KEYED={locks:function(){return S.locks||(S.locks={});},confirm:function(){return S.confirm||(S.confirm={});}};
@@ -2517,7 +2517,7 @@ function renderSemana(){
   var days=[0,1,2,3,4,5,6].map(function(i){return addDays(wk.sel,i);});
   var cell={};
   result.slots.forEach(function(s){var n=result.assign[s.key];if(!n||result.gapSet[s.key]||s.game.week!==wk.sel)return;if(wk.comp&&s.game.comp!==wk.comp)return;(cell[n]=cell[n]||{});(cell[n][s.game.date]=cell[n][s.game.date]||[]).push(s);});
-  var people=peopleOrder().map(function(i){return S.people[i];}).filter(function(p){return p.ativo!==false&&p.nome&&(wk.all||cell[p.nome]);});
+  var people=alphaOrder().map(function(i){return S.people[i];}).filter(function(p){return p.ativo!==false&&p.nome&&(wk.all||cell[p.nome]);});
   var lx=+S.prem.semanaExt||5,lb=+S.prem.semanaBase||6;
   var head='<thead><tr><th>Pessoa</th>'+days.map(function(d){return '<th>'+dow(d)+' '+dlabel(d)+'</th>';}).join('')+'<th class="num">Externa</th><th class="num">Base</th></tr></thead>';
   var body=people.map(function(p){var c=cell[p.nome]||{},ex=0,ba=0;
@@ -2913,9 +2913,10 @@ function renderFichaSum(){var p=S.people[fpIdx];if(!p)return;var sn=personSenten
     '<div style="margin-top:6px"><b>Combinados e regras</b> <span class="note">(“interno” = não vai no PDF nem no WhatsApp; ajuste em Preparar envio)</span></div>'+(sn.length?'<ul>'+personSentencesK(p).map(function(x){return '<li>'+esc(x.t)+(envioOn(p,x)?'':' <span class="tag st">interno</span>')+'</li>';}).join('')+'</ul>':'<div class="note" style="margin:0">Nenhum combinado específico.</div>');}
 
 /* cards na aba Pessoas */
+function alphaOrder(){return S.people.map(function(p,i){return i;}).sort(function(a,b){return String(S.people[a].nome||'').localeCompare(String(S.people[b].nome||''),'pt-BR');});}
 function renderPeople(){var q=Engine.norm($('pSearch').value),lastG=-1,html='';
-  peopleOrder().forEach(function(i){var p=S.people[i];if(q&&Engine.norm(p.nome).indexOf(q)<0)return;
-    var gi=fgroup(p);if(gi!==lastG){if(lastG!==-1)html+='</div>';lastG=gi;html+='<div class="pgrp">'+fgroupName(gi)+'</div><div class="pcards">';}
+  alphaOrder().forEach(function(i){var p=S.people[i];if(q&&Engine.norm(p.nome).indexOf(q)<0)return;
+    var gi=0;if(gi!==lastG){lastG=gi;html+='<div class="pcards" style="margin-top:14px">';}
     var it=personItems(p),nc=it.filter(function(s){return itemStatus(s)==='conf';}).length,nC=it.filter(function(s){return s.game.comp==='C';}).length,sn=personSentences(p),v=valorPessoa(p);
     html+='<div class="pcard'+(p.ativo===false?' off':'')+'"><div class="pc-h"><button class="linkish" data-person="'+esc(p.nome)+'">'+esc(p.nome||'(sem nome)')+'</button>'+(p.ativo===false?'<span class="tag st">inativo</span>':'')+'</div>'+
       '<div class="pc-f">'+esc(funcText(p))+' · '+esc(regText(p))+'</div>'+
