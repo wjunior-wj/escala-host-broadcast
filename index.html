@@ -275,6 +275,12 @@ dialog.wide{width:min(780px,96vw)}
 .rcard .empty-r{font-size:13px;color:var(--muted);margin-bottom:8px}
 .avl{font-size:14px;margin:6px 0 12px}
 .avl div{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.rule{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0;background:var(--surface)}
+.rule.off{opacity:.55}
+.rule-h{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.rule .fgrid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.rule label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--ink)}
+#rulesOther .list{margin-bottom:6px}
 .wdays{display:flex;gap:4px;flex-wrap:wrap}
 .wdays label{flex-direction:row!important;align-items:center;gap:3px!important;color:var(--ink)!important;border:1px solid var(--line);border-radius:4px;padding:3px 7px}
 .week td.off{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--surface2) 6px 12px);color:var(--muted);font-size:12px}
@@ -329,6 +335,7 @@ dialog.wide{width:min(780px,96vw)}
       <button role="tab" data-tab="semana" aria-selected="false">Semana</button>
       <button role="tab" data-tab="versoes" aria-selected="false">Versões</button>
       <button role="tab" data-tab="pessoas" aria-selected="false">Pessoas</button>
+      <button role="tab" data-tab="regras" aria-selected="false">Regras</button>
       <button role="tab" data-tab="ranking" aria-selected="false">Ranking</button>
       <button role="tab" data-tab="jogos" aria-selected="false">Jogos</button>
       <button role="tab" data-tab="premissas" aria-selected="false">Premissas</button>
@@ -402,6 +409,14 @@ dialog.wide{width:min(780px,96vw)}
     <p class="note">As mudanças aqui só entram na escala quando você clicar em Reescalar. Prioridades aceitam clubes, cidades ou estádios separados por vírgula, e “G4” vale para qualquer jogo de G4. A meta é o número de jogos combinado com a pessoa em cada campeonato, usada só como exceção: o automático tenta chegar nela ao longo do campeonato, mas não trava ninguém acima nem abaixo. Vazio é sem meta. Limite semanal vazio usa o padrão das premissas. Quem está em standby só entra por escolha manual.</p>
     <div class="row"><button class="btn small" id="btnAddPerson">Adicionar pessoa</button><input type="search" id="pSearch" placeholder="Filtrar nome" style="border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)"></div>
     <div class="tbl-wrap ed"><table id="peopleTable"></table></div>
+  </section>
+
+  <section class="view" id="v-regras">
+    <p class="note">Regras de escala para qualquer pessoa ou função. Cada regra vale para o campeonato, a função e o período escolhidos. As mudanças aqui só entram na escala quando você clicar em Reescalar. Na escala, o detalhe de cada vaga mostra quando uma regra decidiu a escolha.</p>
+    <div class="row"><select id="rgTipo" style="border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface);color:var(--ink)"></select><button class="btn small" id="btnAddRule">Nova regra</button></div>
+    <div id="rulesList"></div>
+    <h2>Também valem (na ficha de cada pessoa)</h2>
+    <div id="rulesOther"></div>
   </section>
 
   <section class="view" id="v-ranking">
@@ -1158,15 +1173,27 @@ var Engine = (function () {
     var byN = {}; people.forEach(function (p) { if (p.ativo !== false && p.nome) byN[norm(p.nome)] = p; });
     function person(n) { return byN[norm(n)] || null; }
     function ok(nm, g) { var p = person(nm); return !!p && !availOK(p, { game: g, role: 'prod' }, P); }
-    var G4 = parsePlanList(pl.g4), INT = splitList(pl.interiorG4).map(norm), SEM = parsePlanList(pl.semG4);
+    var RC = prodG4Rules(P);
+    var G4all = RC.length ? RC.map(function (r) { var a = Math.max(1, numOr(r.n, 1)); return { nome: r.pessoa, jogos: Math.max(a, numOr(r.nMax, a)), min: a, r: r }; }) : parsePlanList(pl.g4);
+    var INT = splitList(pl.interiorG4).map(norm), SEM = parsePlanList(pl.semG4);
     var rounds = {};
     games.forEach(function (g) { if (g.comp === 'P' && g.pPhase === 'R' && !g.feedB) (rounds[g.round] = rounds[g.round] || []).push(g); });
     var out = {};
     Object.keys(rounds).forEach(function (rk) {
       var gs = rounds[rk].slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start; });
       var g4 = gs.filter(function (g) { return g.g4; }), cap = {}, used = {}, total = 0, noDob = semDobraRounds(P).indexOf(roundNum(gs[0])) >= 0;
-      G4.forEach(function (m) { total += m.jogos; });
-      G4.forEach(function (m) { cap[m.nome] = g4.length >= total && !noDob ? m.jogos : 1; });
+      var G4 = G4all.filter(function (m) { return !m.r || ruleOn(m.r, gs[0]); });
+      if (RC.length) {
+        // regras de cota: primeiro 1 jogo para cada um, depois completa o mínimo e por fim o máximo, na ordem das regras
+        var left = g4.length;
+        G4.forEach(function (m) { cap[m.nome] = 0; });
+        [function () { return 1; }, function (m) { return noDob ? 1 : m.min; }, function (m) { return noDob ? 1 : m.jogos; }].forEach(function (lim) {
+          G4.forEach(function (m) { while (left > 0 && cap[m.nome] < lim(m)) { cap[m.nome]++; left--; } });
+        });
+      } else {
+        G4.forEach(function (m) { total += m.jogos; });
+        G4.forEach(function (m) { cap[m.nome] = g4.length >= total && !noDob ? m.jogos : 1; });
+      }
       var interior = g4.filter(function (g) { return g.region !== 'SP'; }), capital = g4.filter(function (g) { return g.region === 'SP'; });
       var asg = {};
       function nearOK(nm, g) { if (P.dobraPerto === false || dpList(P).indexOf(norm(nm)) < 0) return true; var same = (asg[nm] || []).filter(function (x) { return x.date === g.date; }); if (!same.length) return true; var lim = numOr(P.dobraKm, 60); return kmSP(g, P) <= lim && same.every(function (x) { return kmSP(x, P) <= lim; }); }
@@ -1232,7 +1259,7 @@ var Engine = (function () {
       var lim = p.copinhaAte === '' || p.copinhaAte == null ? 6 : +p.copinhaAte;
       if (r === 'coord') return has(p, 'C-coord') && g.phaseIdx <= lim;
       if (r === 'prod') return has(p, 'C-prod') && g.phaseIdx <= lim;
-      if (r === 'campo') return has(p, 'C-prod') || has(p, 'P-campo');
+      if (r === 'campo') return has(p, 'C-prod') || has(p, 'P-campo') || has(p, 'C-campo');
     }
     return false;
   }
@@ -1258,6 +1285,32 @@ var Engine = (function () {
   }
   function numOr(v, d) { return v === '' || v == null || isNaN(+v) ? d : +v; }
 
+  /* ---------- regras configuráveis ---------- */
+  var RULE_PER = { rodada: 'rodada', dia: 'dia', semana: 'semana' };
+  var WD_NAME = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  function ddmmR(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) : ''; }
+  function ruleText(r) {
+    var fn = r.funcao ? ROLE_LABEL[r.funcao] : '', cp = r.comp === 'P' ? 'no Paulistão' : r.comp === 'C' ? 'na Copinha' : '', t = '', who = r.pessoa || '(escolha a pessoa)';
+    var ctx = [fn ? 'em ' + fn : '', cp].filter(Boolean).join(', ');
+    if (r.tipo === 'cota') { var a = numOr(r.n, 1), b = Math.max(a, numOr(r.nMax, a)); t = who + ' faz ' + (b > a ? a + ' a ' + b : a) + ' jogo' + (b > 1 ? 's' : '') + (r.escopo === 'g4' ? ' de G4' : '') + ' por ' + (RULE_PER[r.periodo] || 'rodada'); }
+    else if (r.tipo === 'ultimo') t = who + ' só entra em último caso';
+    else if (r.tipo === 'ordem') { var x = numOr(r.posDe, 1), y = Math.max(x, numOr(r.posAte, x)); t = who + ' faz ' + (y > x ? 'do ' + x + 'º ao ' + y + 'º jogo' : 'o ' + x + 'º jogo') + ' de cada dia'; }
+    else if (r.tipo === 'folga') { var ds = (r.dias || []).map(Number).sort(); t = 'Folga de quem faz ' + (r.funcao ? ROLE_LABEL[r.funcao] : 'qualquer função') + ' só ' + (ds.join(',') === '1,2,3,4,5' ? 'de segunda a sexta' : ds.length ? 'em ' + ds.map(function (d) { return WD_NAME[d]; }).join(', ') : 'em nenhum dia'); ctx = cp; }
+    else if (r.tipo === 'soEm') t = who + ' só trabalha em ' + (r.lugares || '(escolha os lugares)');
+    else t = 'Regra';
+    if (ctx) t += ', ' + ctx;
+    if (r.de || r.ate) t += ' (' + (r.de && r.ate ? 'de ' + ddmmR(r.de) + ' a ' + ddmmR(r.ate) : r.de ? 'a partir de ' + ddmmR(r.de) : 'até ' + ddmmR(r.ate)) + ')';
+    return t;
+  }
+  function placeMatch(list, g) {
+    var tags = String(list || '').split(/[,;]/).map(norm).filter(Boolean); if (!tags.length) return true;
+    var place = norm(g.city) + ' | ' + norm(g.stadium), h = norm(g.home), a = norm(g.away);
+    return tags.some(function (t) { return (t === 'g4' && g.g4) || t === h || t === a || place.indexOf(t) >= 0; });
+  }
+  function activeRules(P) { return (P.regras || []).filter(function (r) { return r && r.tipo && r.ativo !== false; }); }
+  function ruleOn(r, g) { return (!r.de || g.date >= r.de) && (!r.ate || g.date <= r.ate) && (!r.comp || r.comp === g.comp); }
+  function prodG4Rules(P) { return activeRules(P).filter(function (r) { return r.tipo === 'cota' && r.funcao === 'prod' && r.comp !== 'C' && r.escopo === 'g4' && (r.periodo || 'rodada') === 'rodada' && r.pessoa; }); }
+
   /* ---------- algoritmo ---------- */
   function run(games, people, P, locks, opts) {
     locks = locks || {}; opts = opts || {};
@@ -1281,7 +1334,7 @@ var Engine = (function () {
     var defByPerson = {}; (function () { var gu = {}; games.forEach(function (g) { gu[g.uid] = g; }); Object.keys(planLocks).forEach(function (k) { var nm = planLocks[k]; if (!nm || nm === '__vago__') return; var g = gu[k.split('|')[0]]; if (!g) return; if (isRemote({ role: k.split('|')[1], game: g }, P)) return; (defByPerson[nm] = defByPerson[nm] || []).push(g); }); })();
     if (opts.skipComps) { var cu = {}; games.forEach(function (g) { cu[g.uid] = g.comp; }); Object.keys(planLocks).forEach(function (k) { if (opts.skipComps[cu[k.split('|')[0]]]) delete planLocks[k]; }); }
     locks = Object.assign({}, planLocks, locks);
-    var W = Object.assign({ tag: 50, partner: 25, partnerP: 15, regiaoC: 40, foraC: -30, foraP: -10, foraG4: -40, prioCopinha: -60, reserva: -35, alternativa: -20, carga: -2, mataMataCopinha: 20, campoPaulistaCopinha: 30, mesmaRodada: -30, ranking: 40, meta: 15, metaBatida: -5, baseSecundaria: -60, semDupla: -90, detentor: 45, clubeFixo: 300, dobra: -40, g4Sempre: 150, g4SP: 60, g4Ordem: 40, coordClube: 150, rodizio: 90, evitar: -120, execG4x2: 100, equipe: 120, dobraLonge: -80, equipeCidade: 150 }, P.pesos || {});
+    var W = Object.assign({ tag: 50, partner: 25, partnerP: 15, regiaoC: 40, foraC: -30, foraP: -10, foraG4: -40, prioCopinha: -60, reserva: -35, alternativa: -20, carga: -2, mataMataCopinha: 20, campoPaulistaCopinha: 30, mesmaRodada: -30, ranking: 40, meta: 15, metaBatida: -5, baseSecundaria: -60, semDupla: -90, detentor: 45, clubeFixo: 300, dobra: -40, g4Sempre: 150, g4SP: 60, g4Ordem: 40, coordClube: 150, rodizio: 90, evitar: -120, execG4x2: 100, equipe: 120, dobraLonge: -80, equipeCidade: 150, ultimo: -1000, regraCota: 200, regraOrdem: 300, soEm: -80, local: 60 }, P.pesos || {});
     var compIdx = {}, compTot = { C: 0, P: 0 };
     games.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start; }).forEach(function (g) { compIdx[g.uid] = compTot[g.comp]; compTot[g.comp]++; });
     var roundFirst = {};
@@ -1301,7 +1354,7 @@ var Engine = (function () {
     var eqCount = {}; games.forEach(function (x) { if (x.comp === 'P' && x.pPhase === 'R' && (!x.g4 || x.useEq1) && x.crewRegion === EQ.base) eqCount[x.round] = (eqCount[x.round] || 0) + 1; });
     function eqIdx(p) { var n = norm(p.nome); for (var i = 0; i < eqTeams.length; i++) if (eqTeams[i].indexOf(n) >= 0) return i; return -1; }
     function cgSlot(slot) { return cgOn && slot.role === 'coord' && slot.game.comp === 'P' && slot.game.g4 && !slot.game.useEq1; }
-    var PP = P.prodPlan || {}, ppOn = !!PP.ativo, ppG4 = parsePlanList(PP.g4).map(function (m) { return norm(m.nome); }), ppSem = parsePlanList(PP.semG4).map(function (m) { return norm(m.nome); });
+    var PP = P.prodPlan || {}, ppOn = !!PP.ativo, ppG4 = (prodG4Rules(P).length ? prodG4Rules(P).map(function (r) { return { nome: r.pessoa }; }) : parsePlanList(PP.g4)).map(function (m) { return norm(m.nome); }), ppSem = parsePlanList(PP.semG4).map(function (m) { return norm(m.nome); });
     var ppPool = {}; String(PP.poolSP || '').split(/[,;]/).forEach(function (x) { var mm = x.match(/^\s*([^()]+?)\s*(?:\(([^)]*)\))?\s*$/); if (!mm || !mm[1]) return; ppPool[norm(mm[1])] = mm[2] ? mm[2].split(/[^0-9]+/).filter(Boolean).map(function (z) { return String(parseInt(z, 10)); }) : null; });
     function inPool(n, g) { if (!(n in ppPool)) return false; var rr = ppPool[n]; return !rr || rr.indexOf(roundNum(g)) >= 0; }
     var ppIntSede = PP.interiorSede !== false;
@@ -1324,6 +1377,7 @@ var Engine = (function () {
     function cfBlock(p, slot) {
       var g = slot.game;
       if (!cfOn || slot.role !== 'campo' || g.comp !== 'P' || g.g4 || g.crewRegion !== 'SP') return '';
+      if (p.local && g.crewRegion2 && regionFor(p, 'P') === g.crewRegion2) return '';
       var r = cfRules[norm(p.nome)];
       if (r === undefined) return 'produção de campo sem G4 só com a lista do Paulistão';
       var wd = new Date(g.date + 'T12:00:00').getDay(), fds = wd === 0 || wd === 6;
@@ -1338,6 +1392,52 @@ var Engine = (function () {
     var teamSet = {};
     games.forEach(function (g) { if (g.comp === 'P') { teamSet[norm(g.home)] = 1; teamSet[norm(g.away)] = 1; } });
     var limExtDef = numOr(P.semanaExt, 5), limBaseDef = numOr(P.semanaBase, 6);
+
+    // regras configuráveis (aba Regras)
+    var RG = activeRules(P), RB = {};
+    RG.forEach(function (r) { if (!r.pessoa) return; var n = norm(r.pessoa); (RB[n] = RB[n] || []).push(r); });
+    function rulesOf(p, tipo) { return (RB[norm(p.nome)] || []).filter(function (r) { return r.tipo === tipo; }); }
+    function rRole(r, slot) { return !r.funcao || r.funcao === slot.role; }
+    function cotaKey(r, g) { if (r.escopo === 'g4' && !g.g4) return null; var pe = r.periodo || 'rodada'; if (pe === 'dia') return g.date; if (pe === 'semana') return g.week; return g.comp === 'P' && g.pPhase === 'R' ? 'r' + g.round : null; }
+    function cotaN(p, r, g) { var k = cotaKey(r, g); return k == null ? null : ((st[p.nome].cota || {})[r.id + '|' + k] || 0); }
+    function cotaMax(r) { return numOr(r.nMax, numOr(r.n, Infinity)); }
+    var dayPos = {}; (function () { var by = {}; games.forEach(function (g) { var k = g.date + '|' + g.comp; (by[k] = by[k] || []).push(g); }); Object.keys(by).forEach(function (k) { by[k].slice().sort(function (a, b) { return a.start - b.start; }).forEach(function (g, i) { dayPos[g.uid] = i + 1; }); }); })();
+    function ordemHit(p, slot) { var pos = dayPos[slot.game.uid]; return rulesOf(p, 'ordem').filter(function (r) { var x = numOr(r.posDe, 1); return (r.funcao || 'base') === slot.role && ruleOn(r, slot.game) && pos >= x && pos <= Math.max(x, numOr(r.posAte, x)); })[0] || null; }
+    function ordemLater(p, slot) { var g = slot.game, pos = dayPos[g.uid]; return rulesOf(p, 'ordem').some(function (r) { return (r.funcao || 'base') === slot.role && ruleOn(r, g) && numOr(r.posDe, 1) > pos; }); }
+    function ultimoHit(p, slot) { return rulesOf(p, 'ultimo').some(function (r) { return ruleOn(r, slot.game) && rRole(r, slot); }); }
+    function ruleBlock(p, slot) {
+      var g = slot.game, L = RB[norm(p.nome)]; if (!L) return '';
+      for (var i = 0; i < L.length; i++) {
+        var r = L[i]; if (!ruleOn(r, g) || !rRole(r, slot)) continue;
+        if (r.tipo === 'soEm' && r.trava !== false && !placeMatch(r.lugares, g)) return 'regra: só trabalha em ' + r.lugares;
+        if (r.tipo === 'cota' && r.trava !== false) { var c = cotaN(p, r, g); if (c != null && c >= cotaMax(r)) return 'regra: já fez ' + c + ' jogo' + (c > 1 ? 's' : '') + (r.escopo === 'g4' ? ' de G4' : '') + ((r.periodo || 'rodada') === 'semana' ? ' nesta semana' : r.periodo === 'dia' ? ' neste dia' : ' nesta rodada'); }
+      }
+      return '';
+    }
+    var weekDates = {}, dateComps = {};
+    games.forEach(function (g) { (weekDates[g.week] = weekDates[g.week] || {})[g.date] = 1; (dateComps[g.date] = dateComps[g.date] || {})[g.comp] = 1; });
+    var ROLE_FUNCS = { coord: ['P-coord', 'C-coord'], prod: ['P-prod', 'C-prod'], campo: ['P-campo', 'C-campo', 'C-prod'], exec: ['exec'], conteudo: ['conteudo'], base: ['base-P', 'base-C'] };
+    function wdOf(d) { return new Date(d + 'T12:00:00').getDay(); }
+    // regra de folga: num dia em que a folga pode cair, guarda vagas da semana para os dias em que ela não pode
+    function folgaReserve(p, g, isBase, w) {
+      var need = 0;
+      RG.forEach(function (r) {
+        if (r.tipo !== 'folga') return; var f = r.funcao || 'base';
+        if ((f === 'base') !== isBase) return;
+        if (!(ROLE_FUNCS[f] || []).some(function (x) { return has(p, x); })) return;
+        if ((r.de && g.date < r.de) || (r.ate && g.date > r.ate)) return;
+        var okD = (r.dias || []).map(Number); if (okD.indexOf(wdOf(g.date)) < 0) return;
+        var comps = f === 'base' ? [has(p, 'base-P') ? 'P' : '', has(p, 'base-C') ? 'C' : ''] : ['P', 'C'], n = 0;
+        Object.keys(weekDates[g.week] || {}).forEach(function (d) {
+          if (d <= g.date || okD.indexOf(wdOf(d)) >= 0 || w.all[d]) return;
+          if ((r.de && d < r.de) || (r.ate && d > r.ate)) return;
+          var dc = dateComps[d] || {};
+          if (comps.some(function (c) { return c && dc[c] && (!r.comp || r.comp === c); })) n++;
+        });
+        need = Math.max(need, n);
+      });
+      return need;
+    }
 
     var copEnd = {};
     all.forEach(function (p) {
@@ -1354,7 +1454,7 @@ var Engine = (function () {
 
     function limits(p) {
       var e = numOr(p.semanaExt, limExtDef), b = numOr(p.semanaBase, limBaseDef);
-      var hasBase = has(p, 'base-P') || has(p, 'base-C'), hasExt = ['P-coord', 'P-prod', 'P-campo', 'C-coord', 'C-prod', 'conteudo', 'exec'].some(function (f) { return has(p, f); });
+      var hasBase = has(p, 'base-P') || has(p, 'base-C'), hasExt = ['P-coord', 'P-prod', 'P-campo', 'C-coord', 'C-prod', 'C-campo', 'conteudo', 'exec'].some(function (f) { return has(p, f); });
       return { ext: e, base: b, all: Math.max(hasExt ? e : 0, hasBase ? b : 0) };
     }
     function wk(p, w) { var ws = st[p.nome].weeks; return ws[w] || (ws[w] = { ext: {}, base: {}, all: {} }); }
@@ -1376,6 +1476,7 @@ var Engine = (function () {
       }
       w.all[g.date] = 1;
       ps.list.push(slot.key);
+      (RB[norm(p.nome)] || []).forEach(function (r) { if (r.tipo !== 'cota' || !ruleOn(r, g) || !rRole(r, slot)) return; var ck = cotaKey(r, g); if (ck == null) return; var C = ps.cota = ps.cota || {}; C[r.id + '|' + ck] = (C[r.id + '|' + ck] || 0) + 1; });
       if ((slot.role === 'coord' || slot.role === 'prod' || slot.role === 'campo') && !p.local && !crewBase[g.uid] && !(slot.role === 'campo' && g.comp === 'P' && p.clubeFixo && (norm(g.home) === norm(p.clubeFixo) || norm(g.away) === norm(p.clubeFixo)))) crewBase[g.uid] = regionFor(p, g.comp);
     }
     function crewBlock(p, slot) {
@@ -1395,17 +1496,19 @@ var Engine = (function () {
       if (isRemote({ role: pp[1], game: g }, P)) x.base[g.date] = 1; else x.ext[g.date] = 1;
       x.all[g.date] = 1;
     });
-    function weekOK(p, g, isBase) {
+    function weekOK(p, g, isBase, noRes) {
       var w0 = wk(p, g.week), L = limits(p), lk = (lockDays[p.nome] || {})[g.week] || { ext: {}, base: {}, all: {} };
       var w = { ext: Object.assign({}, w0.ext, lk.ext), base: Object.assign({}, w0.base, lk.base), all: Object.assign({}, w0.all, lk.all) };
+      var res = noRes ? 0 : folgaReserve(p, g, isBase, w);
       if (w.all[g.date]) {
-        if (isBase && !w.base[g.date]) return cnt(w.base) < L.base;
-        if (!isBase && !w.ext[g.date]) return cnt(w.ext) < L.ext;
+        if (isBase && !w.base[g.date]) return cnt(w.base) + res < L.base;
+        if (!isBase && !w.ext[g.date]) return cnt(w.ext) + res < L.ext;
         return true;
       }
-      if (cnt(w.all) >= L.all) return false;
-      return isBase ? cnt(w.base) < L.base : cnt(w.ext) < L.ext;
+      if (cnt(w.all) + res >= L.all) return false;
+      return isBase ? cnt(w.base) + res < L.base : cnt(w.ext) + res < L.ext;
     }
+    function weekWhy(p, g, isBase) { return weekOK(p, g, isBase, true) ? 'regra de folga: guardado para o fim de semana' : 'limite semanal'; }
     function capOK(p, slot) {
       return true;
       var g = slot.game;
@@ -1488,6 +1591,7 @@ var Engine = (function () {
       if (ppBlock(p, slot)) return false;
       if (crewBlock(p, slot)) return false;
       if (detBlock(p, slot)) return false;
+      if (ruleBlock(p, slot)) return false;
       if (availOK(p, slot, P)) return false;
       if (isRemote(slot, P)) return freeBase(p, slot) && weekOK(p, slot.game, true);
       if (!freeField(p, slot.game.date, slot.game)) return false;
@@ -1503,10 +1607,11 @@ var Engine = (function () {
       var ppb = ppBlock(p, slot); if (ppb) return ppb;
       var cb = crewBlock(p, slot); if (cb) return cb;
       var db = detBlock(p, slot); if (db) return db;
-      if (isRemote(slot, P)) { if (!freeBase(p, slot)) return 'já tem jogo no horário ou no dia'; if (!weekOK(p, slot.game, true)) return 'limite semanal'; return ''; }
+      var rbk = ruleBlock(p, slot); if (rbk) return rbk;
+      if (isRemote(slot, P)) { if (!freeBase(p, slot)) return 'já tem jogo no horário ou no dia'; if (!weekOK(p, slot.game, true)) return weekWhy(p, slot.game, true); return ''; }
       if (!freeField(p, slot.game.date, slot.game)) return 'já escalado no dia';
       var cr = clubReserve(p, slot); if (cr) return cr;
-      if (!weekOK(p, slot.game, false)) return 'limite semanal';
+      if (!weekOK(p, slot.game, false)) return weekWhy(p, slot.game, false);
       if (!restOK(p, slot.game)) return 'descanso ou deslocamento do dia anterior/seguinte';
       return '';
     }
@@ -1530,7 +1635,7 @@ var Engine = (function () {
           if (other && (pr === other || (byName[other] && partnerOf(byName[other], g.comp) === p.nome))) add(g.comp === 'C' ? W.partner : W.partnerP, 'parceiro ' + other + ' já está no jogo');
         }
         var pr2 = regionFor(p, g.comp), gr = g.crewRegion;
-        if (g.crewRegion2 && pr2 === g.crewRegion2) add(W.baseSecundaria, 'base secundária da sede (' + pr2 + ')');
+        if (g.crewRegion2 && pr2 === g.crewRegion2) { if (p.local) add(W.local, 'profissional local (' + pr2 + ')'); else add(W.baseSecundaria, 'base secundária da sede (' + pr2 + ')'); }
         else if (gr !== '?' && pr2) {
           if (g.comp === 'C') add(pr2 === gr ? W.regiaoC : W.foraC, pr2 === gr ? 'mesma região (' + gr + ')' : 'fora da região (' + pr2 + ' → ' + gr + ')');
           else if (pr2 !== gr && (g.crewEq || []).indexOf(pr2) < 0) add(g.g4 && g.crewRegion === 'SP' ? W.foraG4 : W.foraP, g.g4 && g.crewRegion === 'SP' ? 'jogo G4 sai de SP e a pessoa é de ' + pr2 : 'fora da região (' + pr2 + ' → ' + gr + ')');
@@ -1621,6 +1726,13 @@ var Engine = (function () {
         var ix = rl.indexOf(p.nome), rr = ix < 0 ? 0 : (rl.length > 1 ? 1 - ix / (rl.length - 1) : 1), ii = Math.max(0, Math.min(1, (g.imp || 0) / 10));
         add(W.ranking * (1 - Math.abs(rr - ii)), (ix < 0 ? 'fora do ranking da função' : (ix + 1) + 'º no ranking da função') + ', jogo de importância ' + (g.imp || 0));
       }
+      (RB[norm(p.nome)] || []).forEach(function (r0) {
+        if (!ruleOn(r0, g) || !rRole(r0, slot)) return;
+        if (r0.tipo === 'ultimo') add(W.ultimo, 'regra: só em último caso');
+        else if (r0.tipo === 'cota') { var c0 = cotaN(p, r0, g); if (c0 != null && c0 < numOr(r0.n, 1)) add(W.regraCota, 'regra: ' + ruleText(r0) + ' (' + c0 + ' até agora)'); }
+        else if (r0.tipo === 'soEm' && r0.trava === false && !placeMatch(r0.lugares, g)) add(W.soEm, 'regra: prefere ' + r0.lugares);
+      });
+      var oh = ordemHit(p, slot); if (oh) add(W.regraOrdem, 'regra: ' + ruleText(oh)); else if (ordemLater(p, slot)) add(-W.regraOrdem / 2, 'guardado por regra para um jogo seguinte do dia');
       add(W.carga * st[p.nome].total, st[p.nome].total + ' escalas já feitas');
       if (field) {
         for (var i = 0; i < open.length; i++) {
@@ -1712,6 +1824,12 @@ var Engine = (function () {
           var blockedB = all.filter(function (p) { return roleOK(p, s) && !eligible(p, s); }).map(function (p) { return { nome: p.nome, motivo: isStandby(p, s.game.comp) ? 'standby' : why(p, s) }; });
           if (!c.length) { gaps.push(s.key); decisions[s.key] = { tipo: 'vaga', elegiveis: 0, bloqueados: blockedB }; return; }
           c.sort(function (a, b) {
+            var oa = ordemHit(a, s) ? 1 : 0, ob = ordemHit(b, s) ? 1 : 0;
+            if (oa !== ob) return ob - oa;
+            var ua = ultimoHit(a, s) ? 1 : 0, ub = ultimoHit(b, s) ? 1 : 0;
+            if (ua !== ub) return ua - ub;
+            var xa = ordemLater(a, s) ? 1 : 0, xb = ordemLater(b, s) ? 1 : 0;
+            if (xa !== xb) return xa - xb;
             var da = st[a.nome].days[date], db = st[b.nome].days[date];
             var la = da && da.base.length ? 1 : 0, lb = db && db.base.length ? 1 : 0;
             if (la !== lb) return lb - la;
@@ -1723,7 +1841,7 @@ var Engine = (function () {
             if (wa !== wb) return wa - wb;
             return st[a.nome].total - st[b.nome].total;
           });
-          decisions[s.key] = { tipo: 'auto', elegiveis: c.length, ranking: c.slice(0, 6).map(function (p, i) { return { nome: p.nome, pontos: null, motivos: [i === 0 ? 'escolhido: na base, a ordem é completar quem já tem 1 jogo no dia, poupar quem atende os dois campeonatos e equilibrar a semana' : 'também disponível'] }; }), bloqueados: blockedB };
+          decisions[s.key] = { tipo: 'auto', elegiveis: c.length, ranking: c.slice(0, 6).map(function (p, i) { return { nome: p.nome, pontos: null, motivos: [i === 0 && ordemHit(p, s) ? 'escolhido pela regra: ' + ruleText(ordemHit(p, s)) : i === 0 ? 'escolhido: na base, a ordem é completar quem já tem 1 jogo no dia, poupar quem atende os dois campeonatos e equilibrar a semana' : 'também disponível'] }; }), bloqueados: blockedB };
           record(c[0], s);
         });
     });
@@ -1756,7 +1874,7 @@ var Engine = (function () {
   return {
     norm: norm, parseText: parseText, textToMatrix: textToMatrix, matrixToRows: matrixToRows, rowsFromObjects: rowsFromObjects,
     gameFromRow: gameFromRow, merge: merge, decorate: decorate, defaultQtd: defaultQtd, qtdOf: qtdOf, slotsFor: slotsFor, run: run,
-    roleOK: roleOK, isStandby: isStandby, planOn: planOn, buildPlan: buildPlan, splitList: splitList, contExterna: contExterna, isRemote: isRemote, g4Mode: g4Mode, fimTrabalho: fimTrabalho, rankGroup: rankGroup, availOK: availOK, IMP_DEF: IMP_DEF, travelH: travelH, regionOf: regionOf, weekKey: weekKey, hasTeams: hasTeams, phaseClass: phaseClass,
+    roleOK: roleOK, isStandby: isStandby, planOn: planOn, ruleText: ruleText, prodG4Rules: prodG4Rules, buildPlan: buildPlan, splitList: splitList, contExterna: contExterna, isRemote: isRemote, g4Mode: g4Mode, fimTrabalho: fimTrabalho, rankGroup: rankGroup, availOK: availOK, IMP_DEF: IMP_DEF, travelH: travelH, regionOf: regionOf, weekKey: weekKey, hasTeams: hasTeams, phaseClass: phaseClass,
     C_PHASES: C_PHASES, P_PHASES: P_PHASES, STATUS: STATUS, ROLE_LABEL: ROLE_LABEL, ROLE_SHORT: ROLE_SHORT, ROLES: ROLES
   };
 })();
@@ -1948,7 +2066,7 @@ var SH={db:null,user:null,on:false,ro:false,stale:false,applying:false,last:{},l
 function stable(o){if(Array.isArray(o))return '['+o.map(stable).join(',')+']';if(o&&typeof o==='object'){return '{'+Object.keys(o).sort().filter(function(k){return o[k]!==undefined;}).map(function(k){return JSON.stringify(k)+':'+stable(o[k]);}).join(',')+'}';}return JSON.stringify(o===undefined?null:o);}
 var GAME_FIELDS=['uid','comp','fase','date','time','city','stadium','home','away','status','g4Mode','qtd','hist','detentores','origem','importancia','contLocal','dataProv'];
 function stripGame(g){var o={};GAME_FIELDS.forEach(function(f){if(g[f]!==undefined)o[f]=g[f];});return o;}
-var CODE_VERSION=20261125.3;
+var CODE_VERSION=20261213.1;
 function shParts(){return {config:{prem:S.prem},people:{people:S.people},state:{fixed:S.fixed||{},frozen:S.frozen||{},pendente:!!S.pendente,pendenteComp:S.pendenteComp||{},v3:S.v3||0,lk2:1},applied:{json:S.appliedJSON||''}};}
 function kid(k){return k.replace(/\|/g,'~');}function unkid(k){return k.replace(/~/g,'|');}
 var KEYED={locks:function(){return S.locks||(S.locks={});},confirm:function(){return S.confirm||(S.confirm={});}};
@@ -2061,7 +2179,7 @@ function copyText(txt){
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){toast('Copiado. Cole no Sheets.');},fb);}else fb();
 }
 var ROLE_ORDER=['coord','prod','campo','base','conteudo','exec'];
-var FUNCS=[['P-coord','Coord P'],['P-prod','Prod P'],['P-campo','Campo P'],['C-coord','Coord C'],['C-prod','Prod C'],['base-P','Base P'],['base-C','Base C'],['conteudo','Conteúdo'],['exec','PE']];
+var FUNCS=[['P-coord','Coord P'],['P-prod','Prod P'],['P-campo','Campo P'],['C-coord','Coord C'],['C-prod','Prod C'],['C-campo','Campo C'],['base-P','Base P'],['base-C','Base C'],['conteudo','Conteúdo'],['exec','PE']];
 var DOW=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 function dlabel(date){var p=date.split('-');return p[2]+'/'+p[1];}
 function dow(date){return DOW[new Date(date+'T12:00:00').getDay()];}
@@ -2337,6 +2455,7 @@ function rulesText(){
   'Para sugerir mudanças, use simular para medir o efeito (vagas abertas, alertas, quem mais muda) e depois propor_ajuste com as mudanças finais. Você não aplica nada: o usuário vê a proposta e decide clicando em Aplicar. Avise quando a proposta deixa alguém fora da regra.\n\n'+
   'Regras atuais da ferramenta: cada jogo tem coordenador de UM, produtor de UM e base monitorando; Paulistão tem produtor de campo (2 em G4 x G4) e, com G4 em campo ('+P.g4.join(', ')+'), coordenador de conteúdo e produção executiva; Copinha tem produtor de campo a partir de '+Engine.C_PHASES[+P.copinhaCampoDesde]+', com preferência para produtores de campo do Paulistão. '+
   'Produção executiva: 1 por jogo de G4, inclusive nos jogos entre dois G4. Produção de campo nos jogos sem G4 do Paulistão (base SP): só as pessoas da lista de campo, cada uma com sua condição (fora da capital, fim de semana ou livre); o que faltar fica vago. Coordenação de conteúdo: '+(P.conteudoRemoto!==false?'trabalha da base por padrão (regras de base), podendo ir para a externa em jogos específicos':'trabalha na externa por padrão')+'. Escalas manuais de quem não tem a função são improvisos. Produção UM do Paulistão segue um plano por rodada (G4 com Previde, Kelvin e Everton; Kelvin e Everton também fazem um jogo sem G4; demais jogos de SP com o grupo de complemento; interior sem G4 com o time do interior). Quem está em “sempre nos jogos mais próximos de São Paulo” pega os jogos de G4 mais perto da capital. Pares marcados para evitar o mesmo jogo são separados sempre que possível. Equipes da base de Ribeirão no Paulistão (coordenação + produção UM + produção de campo): com um jogo na rodada, Sanderson, Neto e Zé Rubens; com dois ou mais, equipe 1 Sanderson, Arlon e Marcelle e equipe 2 Neto, Mariana e Zé Rubens. A equipe 1 tem prioridade em Mirassol e Novo Horizonte e a equipe 2 em Ribeirão Preto e Araraquara; por rodada, a equipe 1 (Sanderson e Zé Rubens) pega o primeiro jogo e a equipe 2 (Neto e Mariana Pizzo) o segundo; quando um jogo de G4 da base não tem equipe inteira de SP (por exemplo, sem produtor de SP disponível), a equipe 1 assume o jogo, com a produção de campo do clube e a produção executiva e conteúdo de SP, e as demais equipes são redistribuídas; num terceiro jogo, uma das equipes dobra se as cidades formarem par (Novo Horizonte com Mirassol, Araraquara com Ribeirão Preto). Coordenação dos jogos sem G4: prioridade pelo clube mandante e rodízio em Indaiatuba e Capivari. Coordenação UM dos jogos de G4 no Paulistão: só a lista de coordenadores de G4 (trava); quem está em “todas as rodadas” faz um G4 por rodada; quem prefere São Paulo pega jogos de G4 na capital que não sejam G4 x G4; nas primeiras rodadas de fim de semana e nas rodadas finais com 3 jogos de G4 há prioridades configuradas. Plano de monitoração do Paulistão (1ª fase, quando ativo): por rodada, coordenadores de conteúdo ficam nos jogos de G4 (2 cada; no jogo entre dois G4, os dois se sobrepõem), e o produtor de base dos jogos de G4 fica em aberto (a definir pelos horários) e a base monitora os demais conforme a lista, com o jogo que sobra alternando entre os nomes indicados até a rodada definida e depois com o substituto. Produção de campo fixa por clube: a pessoa com clube fixo faz sempre o campo dos jogos do clube no Paulistão e fica reservada para isso no dia. Quem pode dobrar faz até 2 externas no mesmo dia (jogos diferentes), exceto nas rodadas do Paulistão marcadas como sem dobra; para as pessoas da lista de dobra perto de São Paulo, a dobra fica de preferência com os dois jogos na capital ou perto (prioridade, não trava). A produção executiva dos jogos G4 x G4 tem prioridade para as pessoas indicadas. Escalas definidas no planejamento (Premissas) valem como escala fixa do jogo indicado. Escalas confirmadas ficam travadas: o automático nunca as muda; só mudam por ação manual (e então ficam marcadas como alteradas após a confirmação). Limite semanal é trava total: quem passar do limite (por escolha manual) fica sinalizado em vermelho em todas as escalas da semana até a solução. Travas: '+(P.mesmaBase!==false?'a equipe de UM e campo de cada jogo sai toda da mesma base (profissionais locais não entram nessa conta); ':'')+(P.soRegiao!==false?'na externa, só pessoas da região do jogo (cada cidade tem base primária e, opcionalmente, secundária por campeonato; a secundária só entra quando a primária não tem ninguém; G4 do Paulistão em SP usa equipe de SP; G4 no interior: '+({ambos:'prioridade para equipe de SP, depois equipe da sede',sp:'sempre equipe de SP',sede:'só equipe da sede'})[Engine.g4Mode(P)]+'), senão a vaga fica aberta; ':'')+'1 externa por dia; base até '+P.baseMax+' jogos não simultâneos por dia; até '+P.semanaExt+' dias de externa e '+P.semanaBase+' de base por semana (segunda a domingo); '+(P.descansoAtivo!==false?'descanso mínimo de '+P.descansoMin+'h entre dias seguidos, descontada a viagem entre regiões; ':'')+'fase máxima da Copinha por pessoa; quem está em standby só entra manualmente. '+
+  ((P.regras||[]).filter(function(r){return r&&r.ativo!==false;}).length?'Regras configuradas na aba Regras (cotas com máximo e “só em” marcados como trava são travas; as demais são preferências fortes; “último caso” só entra se ninguém mais puder; folga reserva os dias em que ela não pode cair): '+(P.regras||[]).filter(function(r){return r&&r.ativo!==false;}).map(function(r){return Engine.ruleText(r);}).join('; ')+'. ':'')+
   'Indisponibilidades cadastradas por pessoa (dias da semana, datas, horários) travam a escala automática. '+
    'Detentores: cada jogo pode ter detentores; pessoas podem ter detentores bloqueados (trava) e preferidos (preferência). G4 só existe no Paulistão. '+
   'Preferências (somam ou tiram pontos, não travam): ranking dentro de cada função (os primeiros vão para os jogos de maior importância, de 0 a 10), prioridades de clube ou cidade, parceiro de dupla, metas de jogos por campeonato combinadas com a pessoa (quando preenchidas), região da pessoa por campeonato (G4 do Paulistão sai de SP), quem prioriza Copinha, ritmo da cota, equilíbrio de carga. Escalas manuais e fixadas por versão não são trocadas pelo automático.\n\n'+
@@ -2429,7 +2548,7 @@ function sendChat(q){
 }
 
 /* ---------- Ranking ---------- */
-var RGROUPS=[['coordP','Coord. UM no Paulistão',['P-coord']],['coordC','Coord. UM na Copinha',['C-coord']],['prodP','Prod. UM no Paulistão',['P-prod']],['prodC','Prod. UM na Copinha',['C-prod']],['campoP','Prod. campo no Paulistão',['P-campo']],['campoC','Prod. campo na Copinha',['C-prod','P-campo']],['base','Base',['base-P','base-C']],['conteudo','Coord. conteúdo',['conteudo']],['exec','Prod. executiva',['exec']]];
+var RGROUPS=[['coordP','Coord. UM no Paulistão',['P-coord']],['coordC','Coord. UM na Copinha',['C-coord']],['prodP','Prod. UM no Paulistão',['P-prod']],['prodC','Prod. UM na Copinha',['C-prod']],['campoP','Prod. campo no Paulistão',['P-campo']],['campoC','Prod. campo na Copinha',['C-prod','P-campo','C-campo']],['base','Base',['base-P','base-C']],['conteudo','Coord. conteúdo',['conteudo']],['exec','Prod. executiva',['exec']]];
 function renderRanking(){
   var R=S.prem.ranking=S.prem.ranking||{};
   $('rankGrid').innerHTML=RGROUPS.map(function(G){
@@ -2447,6 +2566,48 @@ $('rankGrid').addEventListener('click',function(e){var c=e.target.closest('.rcar
   S.prem.ranking[c.dataset.g]=L;recompute();});
 $('rankGrid').addEventListener('change',function(e){if(e.target.dataset.add===undefined||!e.target.value)return;var g=e.target.closest('.rcard').dataset.g;(S.prem.ranking[g]=S.prem.ranking[g]||[]).push(e.target.value);recompute();});
 $('impForm').addEventListener('change',function(e){var k=e.target.dataset.imp;if(!k)return;S.prem.importancia[k]=Math.max(0,Math.min(10,+e.target.value||0));recompute();});
+
+/* ---------- regras configuráveis ---------- */
+var RULE_TYPES=[['cota','Cota de jogos (por rodada, dia ou semana)'],['ultimo','Só em último caso'],['ordem','Ordem no dia (jogo nº)'],['folga','Dias em que a folga pode cair'],['soEm','Só trabalha em certos lugares']];
+var RULE_FUNCS=[['','Qualquer função'],['coord','Coord. UM'],['prod','Prod. UM'],['campo','Prod. campo'],['base','Base'],['conteudo','Coord. conteúdo'],['exec','Prod. executiva']];
+function ruleId(){return 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function renameInRules(old,nw){(S.prem.regras||[]).forEach(function(r){if(r.pessoa===old)r.pessoa=nw;});}
+function renderRegras(){
+  if(!$('rgTipo').options.length)$('rgTipo').innerHTML=RULE_TYPES.map(function(t){return '<option value="'+t[0]+'">'+esc(t[1])+'</option>';}).join('');
+  var L=S.prem.regras=S.prem.regras||[],names=S.people.filter(function(p){return p.nome;}).map(function(p){return p.nome;}).sort(function(a,b){return a.localeCompare(b,'pt');});
+  function opt(list,v){v=v==null?'':String(v);return list.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(o[0])===v?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');}
+  function pSel(r){var miss=r.pessoa&&names.indexOf(r.pessoa)<0;return '<label>Pessoa<select data-r="pessoa"><option value="">Escolha…</option>'+(miss?'<option selected>'+esc(r.pessoa)+'</option>':'')+names.map(function(n){return '<option'+(n===r.pessoa?' selected':'')+'>'+esc(n)+'</option>';}).join('')+'</select></label>';}
+  function fSel(r){return '<label>Função<select data-r="funcao">'+opt(RULE_FUNCS,r.funcao||'')+'</select></label>';}
+  function cSel(r){return '<label>Campeonato<select data-r="comp">'+opt([['','Os dois'],['P','Paulistão'],['C','Copinha']],r.comp||'')+'</select></label>';}
+  function nIn(k,lbl,r,ph){return '<label>'+lbl+'<input type="number" min="1" data-r="'+k+'" value="'+esc(r[k]==null?'':r[k])+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+'></label>';}
+  function dIn(r){return '<label>Vale a partir de<input type="date" data-r="de" value="'+esc(r.de||'')+'"></label><label>Vale até<input type="date" data-r="ate" value="'+esc(r.ate||'')+'"></label>';}
+  function trv(r,lbl){return '<label class="chk"><input type="checkbox" data-r="trava"'+(r.trava!==false?' checked':'')+'> '+lbl+'</label>';}
+  $('rulesList').innerHTML=L.length?L.map(function(r,i){
+    var f='';
+    if(r.tipo==='cota')f=pSel(r)+fSel(r)+cSel(r)+'<label>Jogos<select data-r="escopo">'+opt([['todos','Qualquer jogo'],['g4','Só jogos de G4']],r.escopo||'todos')+'</select></label><label>Por<select data-r="periodo">'+opt([['rodada','Rodada do Paulistão'],['dia','Dia'],['semana','Semana']],r.periodo||'rodada')+'</select></label>'+nIn('n','Mínimo de jogos',r)+nIn('nMax','Máximo de jogos',r,'igual ao mínimo')+trv(r,'O máximo é trava');
+    else if(r.tipo==='ultimo')f=pSel(r)+fSel(r)+cSel(r);
+    else if(r.tipo==='ordem')f=pSel(r)+fSel(r)+cSel(r)+nIn('posDe','Do jogo nº',r)+nIn('posAte','Até o jogo nº',r);
+    else if(r.tipo==='folga')f=fSel(r)+cSel(r)+'<label style="grid-column:1/-1">Dias em que a folga pode cair<span class="wdays">'+[1,2,3,4,5,6,0].map(function(d){return '<label><input type="checkbox" data-rdia="'+d+'"'+((r.dias||[]).map(Number).indexOf(d)>=0?' checked':'')+'> '+WD[d]+'</label>';}).join('')+'</span></label>';
+    else if(r.tipo==='soEm')f=pSel(r)+fSel(r)+cSel(r)+'<label style="grid-column:span 2">Cidades, clubes ou estádios<input type="text" data-r="lugares" value="'+esc(r.lugares||'')+'" placeholder="separados por vírgula"></label>'+trv(r,'É trava (fora disso, nunca)');
+    return '<div class="rule'+(r.ativo===false?' off':'')+'" data-ri="'+i+'"><div class="rule-h"><b>'+esc(Engine.ruleText(r))+'</b><span class="row" style="margin:0"><label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-r="ativo"'+(r.ativo!==false?' checked':'')+'> Ativa</label><button class="btn small danger" data-rdel="'+i+'">Excluir</button></span></div><div class="fgrid">'+f+dIn(r)+'</div></div>';
+  }).join(''):'<p class="note">Nenhuma regra ainda. Escolha o tipo e clique em Nova regra.</p>';
+  var act=S.people.filter(function(p){return p.ativo!==false&&p.nome;});
+  function who(p){return '<button class="linkish" data-person="'+esc(p.nome)+'">'+esc(p.nome)+'</button>';}
+  var fx=act.filter(function(p){return p.clubeFixo;}),av=act.filter(function(p){return (p.indisp||[]).length;}),ob=act.filter(function(p){return p.obs;}),lc=act.filter(function(p){return p.local;});
+  $('rulesOther').innerHTML='<h3>Produção de campo fixa por clube</h3><div class="list">'+(fx.length?fx.map(function(p){return '<div>'+who(p)+': '+esc(p.clubeFixo)+'</div>';}).join(''):'<div>Nenhuma.</div>')+'</div>'+
+    '<h3>Disponibilidade</h3><div class="list">'+(av.length?av.map(function(p){return '<div>'+who(p)+': indisponível '+p.indisp.map(function(x){return esc(availText(x));}).join('; ')+'</div>';}).join(''):'<div>Nenhuma.</div>')+'</div>'+
+    '<h3>Profissionais locais</h3><div class="list">'+(lc.length?lc.map(function(p){return '<div>'+who(p)+' ('+esc([p.regiaoP,p.regiaoC].filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;}).join(' / ')||'sem região')+')</div>';}).join(''):'<div>Nenhum.</div>')+'</div>'+
+    (ob.length?'<h3>Observações</h3><div class="list">'+ob.map(function(p){return '<div>'+who(p)+': '+esc(p.obs)+'</div>';}).join('')+'</div>':'');
+}
+$('btnAddRule').addEventListener('click',function(){var t=$('rgTipo').value;var r={id:ruleId(),tipo:t,ativo:true,pessoa:'',funcao:t==='ordem'||t==='folga'?'base':'',comp:'',de:'',ate:''};
+  if(t==='cota'){r.escopo='todos';r.periodo='rodada';r.n=1;r.nMax='';r.trava=true;}if(t==='ordem'){r.posDe=1;r.posAte=1;}if(t==='folga')r.dias=[1,2,3,4,5];if(t==='soEm'){r.lugares='';r.trava=true;}
+  (S.prem.regras=S.prem.regras||[]).push(r);recompute();});
+$('rulesList').addEventListener('change',function(e){var el=e.target,c=el.closest('[data-ri]');if(!c)return;var r=S.prem.regras[+c.dataset.ri];if(!r)return;
+  if(el.dataset.rdia!==undefined){var d=+el.dataset.rdia;r.dias=(r.dias||[]).map(Number).filter(function(x){return x!==d;});if(el.checked)r.dias.push(d);r.dias.sort();}
+  else{var k=el.dataset.r;if(!k)return;if(el.type==='checkbox')r[k]=el.checked;else if(el.type==='number')r[k]=el.value===''?'':+el.value;else r[k]=el.value;}
+  recompute();});
+$('rulesList').addEventListener('click',function(e){var b=e.target.closest('[data-rdel]');if(!b)return;var r=S.prem.regras[+b.dataset.rdel];if(!confirm('Excluir a regra “'+Engine.ruleText(r)+'”?'))return;S.prem.regras.splice(+b.dataset.rdel,1);recompute();});
+$('rulesOther').addEventListener('click',function(e){var b=e.target.closest('[data-person]');if(b)openFicha(b.dataset.person);});
 
 /* ---------- Indisponibilidades ---------- */
 var curAvail=null,WD=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
@@ -2497,6 +2658,7 @@ function renderFichaForm(){
    '<label>Parceiro no Paulistão<input type="text" list="fpNames" data-f="parceiroP" value="'+esc(p.parceiroP)+'"></label>'+
    '<label>Parceiro na Copinha<input type="text" list="fpNames" data-f="parceiroC" value="'+esc(p.parceiroC)+'"></label>'+
    '<label>E-mail<input type="text" data-f="email" value="'+esc(p.email||'')+'"></label>'+
+   '<label style="grid-column:1/-1">Observação (aparece na aba Regras)<input type="text" data-f="obs" value="'+esc(p.obs||'')+'" placeholder="ex.: disponibilidade em janeiro incerta"></label>'+
    '<label>Opções<span class="row" style="margin:4px 0 0;color:var(--ink)"><span><input type="checkbox" data-f="prioCopinha"'+(p.prioCopinha?' checked':'')+'> Prioriza Copinha</span><span><input type="checkbox" data-f="alternativa"'+(p.alternativa?' checked':'')+'> Alternativa</span><span><input type="checkbox" data-f="local"'+(p.local?' checked':'')+'> Profissional local</span><span><input type="checkbox" data-f="dobra"'+(p.dobra?' checked':'')+'> Pode dobrar (2 externas no dia)</span></span></label>'+
    '</div><datalist id="fpNames">'+names.map(function(n){return '<option value="'+esc(n)+'">';}).join('')+'</datalist>';
 }
@@ -2520,7 +2682,7 @@ function renderFichaInfo(){
 $('fpForm').addEventListener('click',function(e){var fb=e.target.closest('button[data-func]');if(!fb)return;var p=S.people[fpIdx],f=fb.dataset.func,ix=p.funcoes.indexOf(f);if(ix>=0)p.funcoes.splice(ix,1);else p.funcoes.push(f);fb.setAttribute('aria-pressed',ix<0?'true':'false');later();});
 $('fpForm').addEventListener('change',function(e){var el=e.target,f=el.dataset.f;if(!f)return;var p=S.people[fpIdx],old=p.nome;
   if(el.dataset.bool)p[f]=el.value==='1';else if(el.type==='checkbox')p[f]=el.checked;else if(el.type==='number')p[f]=el.value===''?'':+el.value;else p[f]=el.value;
-  if(f==='nome'&&old&&old!==p.nome){S.people.forEach(function(q){if(q.parceiroC===old)q.parceiroC=p.nome;if(q.parceiroP===old)q.parceiroP=p.nome;});for(var k in S.locks)if(S.locks[k]===old)S.locks[k]=p.nome;if(filt.person===old)filt.person=p.nome;var R=S.prem.ranking||{};Object.keys(R).forEach(function(g){R[g]=R[g].map(function(n){return n===old?p.nome:n;});});$('fpTitle').textContent=p.nome;}
+  if(f==='nome'&&old&&old!==p.nome){S.people.forEach(function(q){if(q.parceiroC===old)q.parceiroC=p.nome;if(q.parceiroP===old)q.parceiroP=p.nome;});for(var k in S.locks)if(S.locks[k]===old)S.locks[k]=p.nome;if(filt.person===old)filt.person=p.nome;var R=S.prem.ranking||{};Object.keys(R).forEach(function(g){R[g]=R[g].map(function(n){return n===old?p.nome:n;});});renameInRules(old,p.nome);$('fpTitle').textContent=p.nome;}
   later();});
 $('fpInfo').addEventListener('click',function(e){if(e.target.id==='fpAvail')openAvail(fpIdx);});
 $('fpClose').addEventListener('click',function(){$('dlgPerson').close();});
@@ -2824,7 +2986,7 @@ function renderPrem(){
       '<div class="note" style="margin:6px 0 0">Nas rodadas seguintes, quando houver 3 jogos de G4, prioridade para</div><input type="text" data-cg="tardePri" value="'+esc(C.tardePri||'')+'"><div class="note" style="margin:2px 0 0">sobre</div><input type="text" data-cg="tardeSec" value="'+esc(C.tardeSec||'')+'"></div>';})()+
     (function(){var Q3=P.campoSemG4||{};return '<div class="lab">Produção de campo nos jogos sem G4 (Paulistão, base SP)<small>Só quem está na lista entra. Condições: “livre”, “fora da capital”, “fim de semana” ou “meio de semana”. Formato: Nome: condição; separados por ponto e vírgula. O que faltar fica vago.</small></div><div><label class="row" style="margin:0 0 6px"><input type="checkbox" data-cf="ativo"'+(Q3.ativo?' checked':'')+'> Ativo</label><input type="text" data-cf="regras" value="'+esc(Q3.regras||'')+'"></div>';})()+
     (function(){var Q=P.prodPlan||{};return '<div class="lab">Produção UM do Paulistão (1ª fase)<small>Plano por rodada. Jogos de G4: nome e quantos jogos quando há 4 jogos de G4 (com 3, cada um faz um). Jogos de G4 no interior vão primeiro para os nomes indicados. Em SP, os jogos sem G4 ficam com os nomes do plano e do grupo de complemento; no interior, com o time do interior.</small></div><div><label class="row" style="margin:0 0 6px"><input type="checkbox" data-pp="ativo"'+(Q.ativo?' checked':'')+'> Ativo</label>'+
-      '<div class="note" style="margin:0">Jogos de G4</div><input type="text" data-pp="g4" value="'+esc(Q.g4||'')+'">'+
+      (Engine.prodG4Rules(P).length?'<div class="note" style="margin:0">Jogos de G4: definidos pelas regras de cota da aba Regras ('+esc(Engine.prodG4Rules(P).map(function(r){return Engine.ruleText(r);}).join('; '))+'). Este campo fica sem efeito.</div><input type="text" data-pp="g4" value="'+esc(Q.g4||'')+'" disabled>':'<div class="note" style="margin:0">Jogos de G4</div><input type="text" data-pp="g4" value="'+esc(Q.g4||'')+'">')+
       '<div class="note" style="margin:6px 0 0">Sempre nos jogos de G4 mais próximos de São Paulo</div><input type="text" data-pp="perto" value="'+esc(Q.perto||'')+'">'+
       '<div class="note" style="margin:6px 0 0">Jogos de G4 no interior, de preferência com</div><input type="text" data-pp="interiorG4" value="'+esc(Q.interiorG4||'')+'">'+
       '<div class="note" style="margin:6px 0 0">Também fazem um jogo sem G4 por rodada (base SP)</div><input type="text" data-pp="semG4" value="'+esc(Q.semG4||'')+'">'+
@@ -2870,7 +3032,7 @@ function renderPrem(){
   $('weightForm').innerHTML=W.map(function(w){return '<div class="lab">'+w[1]+'</div><div><input type="number" data-w="'+w[0]+'" value="'+(P.pesos[w[0]]!=null?P.pesos[w[0]]:DEFAULT_PREMISSAS.pesos[w[0]])+'"></div>';}).join('');
 }
 
-function renderAll(){if($('dlgPerson').open)renderFichaInfo();renderDirty();renderFilters();renderStrip();renderDays();renderResumo();renderSemana();renderPeople();if(!skipGames)renderJogos();renderPrem();renderVersoes();renderAgenda();renderRanking();
+function renderAll(){if($('dlgPerson').open)renderFichaInfo();renderDirty();renderFilters();renderStrip();renderDays();renderResumo();renderSemana();renderPeople();if(!skipGames)renderJogos();renderPrem();renderVersoes();renderAgenda();renderRanking();renderRegras();
   $('sub').textContent='Paulistão e Copinha'+(games.length?', '+dlabel(games[0].date)+' a '+dlabel(games[games.length-1].date)+'/'+games[games.length-1].date.slice(0,4):'');}
 
 /* ---------- exportação ---------- */
@@ -2967,7 +3129,7 @@ var deb;function later(){clearTimeout(deb);deb=setTimeout(recompute,250);}
 function personChange(e){
   var el=e.target,f=el.dataset.f;if(!f)return;var tr=el.closest('tr[data-i]');if(!tr)return;var p=S.people[+tr.dataset.i],old=p.nome;
   if(el.type==='checkbox')p[f]=el.checked;else if(el.type==='number')p[f]=el.value===''?'':+el.value;else p[f]=el.value;
-  if(f==='nome'&&old&&old!==p.nome){S.people.forEach(function(q){if(q.parceiroC===old)q.parceiroC=p.nome;if(q.parceiroP===old)q.parceiroP=p.nome;});for(var k in S.locks)if(S.locks[k]===old)S.locks[k]=p.nome;if(filt.person===old)filt.person=p.nome;var R=S.prem.ranking||{};Object.keys(R).forEach(function(g){R[g]=R[g].map(function(n){return n===old?p.nome:n;});});}
+  if(f==='nome'&&old&&old!==p.nome){S.people.forEach(function(q){if(q.parceiroC===old)q.parceiroC=p.nome;if(q.parceiroP===old)q.parceiroP=p.nome;});for(var k in S.locks)if(S.locks[k]===old)S.locks[k]=p.nome;if(filt.person===old)filt.person=p.nome;var R=S.prem.ranking||{};Object.keys(R).forEach(function(g){R[g]=R[g].map(function(n){return n===old?p.nome:n;});});renameInRules(old,p.nome);}
   later();
 }
 $('peopleTable').addEventListener('click',function(e){
@@ -3088,6 +3250,47 @@ if(!S.prem.migLond){S.prem.migLond=1;(function(){
     else if(p.regiaoC==='São Carlos')p.regiaoC='';
     if(p.nome==='Ailton Amalfi'){p.funcoes=(p.funcoes||[]).filter(function(f){return f.indexOf('P-')!==0;});p.standby='';}
   });
+})();}
+if(!S.prem.migRegras1){S.prem.migRegras1=1;(function(){
+  // combinado com a coordenação em 13/12/2026
+  var P=S.prem,NP=function(nome,f,o){return Object.assign({nome:nome,funcoes:f,regiaoC:'SP',regiaoP:'SP',prioridades:'',parceiroC:'',parceiroP:'',copinhaAte:'',prioCopinha:false,alternativa:false,standby:'',semanaExt:'',semanaBase:'',ativo:true,email:'',indisp:[],metaP:'',metaC:'',local:false,detPref:'',detBloq:'',dobra:false,dobraRodadas:'',clubeFixo:'',evitar:'',baseCap:'',obs:''},o||{});};
+  var by=function(n){var q=Engine.norm(n);return S.people.filter(function(p){return Engine.norm(p.nome)===q;})[0];};
+  var SEM=[1,2,3,4,5];
+  function ind(n,x){var p=by(n);if(!p)return;p.indisp=p.indisp||[];p.indisp.push(x);}
+  // região Bauru: equipe sai de SP, produção de campo local de Bauru
+  P.regioesLista=P.regioesLista||[];if(P.regioesLista.indexOf('Bauru')<0)P.regioesLista.push('Bauru');
+  P.regioesC=P.regioesC||{};P.regioesP=P.regioesP||{};P.regioesC2=P.regioesC2||{};P.regioesP2=P.regioesP2||{};
+  P.regioesC['Bauru']='SP';P.regioesP['Bauru']='SP';P.regioesC2['Bauru']='Bauru';P.regioesP2['Bauru']='Bauru';
+  var f=by('Fábio Toledo');if(f){f.regiaoP='Bauru';f.regiaoC='Bauru';f.local=true;}
+  ind('Fábio Toledo',{dataDe:'2027-01-25',dias:SEM,obs:'a partir de 25/01, só fim de semana'});
+  ind('Zé Rubens',{dias:[6],obs:'sábado depende de outra escala'});
+  ['Marcelle Siqueira','Nathalia Zaid','Hadassa Gonçalves'].forEach(function(n){ind(n,{dias:SEM,obs:'só fim de semana'});});
+  ind('Maria Luisa Mondoni',{dias:SEM,horaAte:'15:00',obs:'dia de semana só jogos a partir das 20h (chegada 5h antes)'});
+  ind('Henrique Silva',{dataDe:'2027-02-12',dias:SEM,obs:'a partir de 12/02, só sábado à tarde e domingo'});
+  ind('Henrique Silva',{dataDe:'2027-02-12',dias:[6],horaAte:'12:00',obs:'a partir de 12/02, sábado só depois das 12h'});
+  var j=by('Jéssica Gomes');if(j){j.clubeFixo='';j.obs='Disponibilidade em janeiro ainda incerta: manter contato próximo.';if(Engine.norm(j.prioridades)==='sao paulo')j.prioridades='';}
+  var m=by('Rodrigo Mazzini');if(m){m.clubeFixo='São Paulo';m.prioridades='São Paulo';}
+  var ig=by('Ingrid Molan');if(ig&&ig.funcoes.indexOf('P-campo')<0)ig.funcoes.push('P-campo');
+  var vg=by('Virgilio Dias');if(vg&&(vg.baseCap===''||vg.baseCap==null))vg.baseCap=2;
+  if(!by('Guilherme Castro'))S.people.push(NP('Guilherme Castro',['P-campo','C-campo'],{regiaoC:'Ribeirão',regiaoP:'Ribeirão',indisp:[{dias:[1,2,3],obs:'disponível de quinta a domingo'}]}));
+  if(!by('Pedro Reis'))S.people.push(NP('Pedro Reis',['C-campo'],{regiaoC:'Londrina',regiaoP:'',local:true}));
+  if(!by('Rafael Bento'))S.people.push(NP('Rafael Bento',['C-campo'],{regiaoC:'Rio Preto',regiaoP:'',local:true}));
+  // ranking da produção de campo: P1, depois P2, depois P3
+  var RK=['Zé Rubens','Fábio Toledo','Ingrid Molan','Leonardo Russo','Paula Pimentel','Ana Fernandes','Rodrigo Mazzini','Pedro Reis','Rafael Bento','Marcelle Siqueira','Maria Luisa Mondoni','Jéssica Gomes','Hadassa Gonçalves','Guilherme Castro','Nathalia Zaid','Henrique Silva'];
+  P.ranking=P.ranking||{};
+  P.ranking.campoP=RK.filter(function(n){var p=by(n);return p&&p.funcoes.indexOf('P-campo')>=0;}).map(function(n){return by(n).nome;});
+  P.ranking.campoC=RK.filter(function(n){var p=by(n);return p&&['C-prod','P-campo','C-campo'].some(function(x){return p.funcoes.indexOf(x)>=0;});}).map(function(n){return by(n).nome;});
+  // regras
+  P.regras=P.regras||[];
+  [{id:'rEverton',tipo:'cota',pessoa:'Everton Geniseli',funcao:'prod',comp:'P',escopo:'g4',periodo:'rodada',n:2,nMax:2,trava:true},
+   {id:'rPrevide',tipo:'cota',pessoa:'Matheus Previde',funcao:'prod',comp:'P',escopo:'g4',periodo:'rodada',n:1,nMax:2,trava:true},
+   {id:'rSoria',tipo:'ultimo',pessoa:'Guilherme Soria',funcao:'coord',comp:'C'},
+   {id:'rVirgilio',tipo:'ordem',pessoa:'Virgilio Dias',funcao:'base',comp:'C',posDe:1,posAte:2},
+   {id:'rConrado',tipo:'ordem',pessoa:'Conrado Ferrato',funcao:'base',comp:'C',posDe:3,posAte:4},
+   {id:'rFolgaBase',tipo:'folga',funcao:'base',comp:'',dias:SEM.slice()},
+   {id:'rPedro',tipo:'soEm',pessoa:'Pedro Reis',funcao:'campo',comp:'C',lugares:'Presidente Prudente',trava:true},
+   {id:'rRafael',tipo:'soEm',pessoa:'Rafael Bento',funcao:'campo',comp:'C',lugares:'Votuporanga',trava:true}
+  ].forEach(function(r){if(!P.regras.some(function(x){return x.id===r.id;}))P.regras.push(Object.assign({ativo:true,de:'',ate:''},r));});
 })();}
 }
 migrate();
