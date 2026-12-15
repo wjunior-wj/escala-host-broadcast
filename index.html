@@ -168,8 +168,6 @@ dialog::backdrop{background:rgba(10,15,20,.45)}
 .opt.busy .nm{color:var(--muted)}
 .opt.cur{font-weight:700}
 .dlg-f{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
-.glock{display:block;margin-top:6px;font:inherit;font-size:11px;padding:2px 6px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}.glock.on{background:var(--ink);color:var(--surface)}
-.algrp{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:0 0 10px}.algrp.red{border-left:4px solid var(--gap)}.algrp.amb{border-left:4px solid #d89a00}.algrp summary{cursor:pointer}.alcount{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--ink);color:var(--surface);font-size:12px;text-align:center}.alrow{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.alact{display:flex;gap:6px;flex-wrap:wrap}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:9px 16px;border-radius:6px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}
 .toast.on{opacity:1}
 
@@ -376,8 +374,6 @@ table.cache input{width:110px}
       <div class="seg" id="fComp" role="group" aria-label="Campeonato">
         <button data-v="" aria-pressed="true">Todos</button><button data-v="C" aria-pressed="false">Copinha</button><button data-v="P" aria-pressed="false">Paulistão</button>
       </div>
-      <label>Clube <select id="fClub"><option value="">Todos</option></select></label>
-      <label>Cidade <select id="fCity"><option value="">Todas</option></select></label>
       <label>Detentor <select id="fDet"><option value="">Todos</option></select></label>
       <label>Pessoa <select id="fPerson"><option value="">Todas</option></select></label>
       <button class="btn small hide" id="btnFicha">Ver o card da pessoa</button>
@@ -385,13 +381,12 @@ table.cache input{width:110px}
       <button class="btn small" id="btnAddGame">Adicionar jogo</button>
       <button class="btn small" id="btnConfShown">Confirmar os jogos exibidos</button>
       <button class="btn small" id="btnUnconfShown">Limpar confirmação dos exibidos</button>
-      <span id="provBtns"></span>
     </div>
     <details class="panel" id="resumoBox"><summary>Resumo: vagas abertas e alertas</summary>
       <div class="stats" id="stats"></div>
       <div class="cols">
         <div><h3>Vagas abertas</h3><div class="list" id="gapList"></div></div>
-        <div><h3>Alertas por categoria</h3><div class="list" id="alertList"></div></div>
+        <div><h3>Alertas: limite semanal, improvisos, fora da regra e base secundária</h3><div class="list" id="alertList"></div></div>
       </div>
     </details>
     <p class="note">Clique no nome de um jogo para editar data, local, status ou as funções que ele precisa. Clique numa função para escolher a pessoa manualmente.</p>
@@ -2169,7 +2164,7 @@ var SH={db:null,user:null,on:false,ro:false,stale:false,applying:false,last:{},l
 function stable(o){if(Array.isArray(o))return '['+o.map(stable).join(',')+']';if(o&&typeof o==='object'){return '{'+Object.keys(o).sort().filter(function(k){return o[k]!==undefined;}).map(function(k){return JSON.stringify(k)+':'+stable(o[k]);}).join(',')+'}';}return JSON.stringify(o===undefined?null:o);}
 var GAME_FIELDS=['uid','comp','fase','date','time','city','stadium','home','away','status','g4Mode','qtd','hist','detentores','origem','importancia','contLocal','dataProv'];
 function stripGame(g){var o={};GAME_FIELDS.forEach(function(f){if(g[f]!==undefined)o[f]=g[f];});return o;}
-var CODE_VERSION=20261215.5;
+var CODE_VERSION=20261215.9;
 function shParts(){return {config:{prem:S.prem},people:{people:S.people},state:{fixed:S.fixed||{},frozen:S.frozen||{},pendente:!!S.pendente,pendenteComp:S.pendenteComp||{},v3:S.v3||0,lk2:1},applied:{json:S.appliedJSON||''}};}
 function kid(k){return k.replace(/\|/g,'~');}function unkid(k){return k.replace(/~/g,'|');}
 var KEYED={locks:function(){return S.locks||(S.locks={});},confirm:function(){return S.confirm||(S.confirm={});}};
@@ -2320,9 +2315,6 @@ function detPicker(sel,opts,attr){sel=sel||[];var ns=sel.map(Engine.norm),all=op
 function pickVals(el){return [].slice.call(el.querySelectorAll('button[aria-pressed="true"]')).map(function(b){return b.dataset.dv;});}
 function renderFilters(){
   var DL=detAll();$('detList').innerHTML=DL.map(function(d){return '<option value="'+esc(d)+'">';}).join('');
-  var cm={},tm={};(S.games||[]).forEach(function(g){if(g.city)cm[g.city]=1;[g.home,g.away].forEach(function(t){if(t&&!/^(tbd|a definir)$/i.test(t))tm[t]=1;});});
-  function so(m,v,all){return '<option value="">'+all+'</option>'+Object.keys(m).sort(function(a,b){return a.localeCompare(b,'pt-BR');}).map(function(x){return '<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>';}).join('');}
-  $('fClub').innerHTML=so(tm,filt.club,'Todos');$('fCity').innerHTML=so(cm,filt.city,'Todas');
   $('fDet').innerHTML='<option value="">Todos</option>'+DL.map(function(d){return '<option'+(d===filt.det?' selected':'')+'>'+esc(d)+'</option>';}).join('');
   var ds=dayKeys();
   if(!filt.from||ds.indexOf(filt.from)<0)filt.from=ds[0]||'';
@@ -2376,19 +2368,14 @@ function gameRow(g){
   var AP=applied().prem;
   var ext=ss.filter(function(s){return s.role!=='base'&&(s.role!=='conteudo'||Engine.contExterna(g,AP,s.k));}),bs=ss.filter(function(s){return s.role==='base'||(s.role==='conteudo'&&!Engine.contExterna(g,AP,s.k));});
   var prev=g.status==='previsão';
-  var fil=ss.filter(function(s){return !result.gapSet[s.key]&&result.assign[s.key];}),lkd=fil.length&&fil.every(function(s){return S.confirm&&S.confirm[s.key];});
-  var lockBtn=fil.length?'<button type="button" class="glock'+(lkd?' on':'')+'" data-glock="'+g.uid+'" title="'+(lkd?'Jogo travado (escala confirmada). Clique para destravar.':'Travar este jogo: confirma a escala e o automático não muda mais.')+'">'+(lkd?'🔒 travado':'🔓 travar')+'</button>':'';
-  return '<div class="game '+g.comp+(prev?' prev':'')+'"><div class="t'+(dataProv(g)?' provt':'')+'">'+(g.time||'--:--')+(dataProv(g)?'<small>provisório</small>':'')+lockBtn+'</div><div class="m" data-game="'+g.uid+'" role="button" tabindex="0" title="Editar jogo"><div><span class="tag '+g.comp+'">'+compName(g.comp)+'</span>'+(g.g4?'<span class="tag g4">'+(g.g4x2?'G4 x G4':'G4')+'</span>':'')+(g.status?'<span class="tag st'+(prev?' prev':'')+'">'+esc(g.status)+'</span>':'')+(dataProv(g)?'<span class="tag prov" title="Data e horário provisórios: o jogo deve cair em '+esc(dataProv(g))+'. Confirme quando sair a tabela detalhada.">data provisória: '+esc(dataProv(g))+'</span>':'')+(g.detentores||[]).map(function(d){return '<span class="tag det">'+esc(d)+'</span>';}).join('')+'</div><div class="vs">'+teamHTML(g.home)+' x '+teamHTML(g.away)+'</div><div class="sub">'+esc(g.phaseLabel)+', '+esc(g.stadium?g.stadium+' ('+g.city+')':g.city)+(g.region!=='?'?', base '+esc(g.crewRegion)+(g.crewRegion2?' (secundária '+esc(g.crewRegion2)+')':''):', região não definida')+(g.comp==='P'&&g.g4&&g.region!=='SP'&&g.crewRegion==='SP'&&!g.crewRegion2?', equipe sai de SP':'')+'</div>'+'</div><div class="roles" data-drop="ext" data-g="'+g.uid+'">'+(ext.length?ext.map(chipHTML).join(''):'<span class="note">Sem externa neste jogo</span>')+'</div><div class="bcol" data-drop="base" data-g="'+g.uid+'">'+(bs.length?bs.map(chipHTML).join(''):'<span class="note">Sem base</span>')+'</div></div>';
+  return '<div class="game '+g.comp+(prev?' prev':'')+'"><div class="t'+(dataProv(g)?' provt':'')+'">'+(g.time||'--:--')+(dataProv(g)?'<small>provisório</small>':'')+'</div><div class="m" data-game="'+g.uid+'" role="button" tabindex="0" title="Editar jogo"><div><span class="tag '+g.comp+'">'+compName(g.comp)+'</span>'+(g.g4?'<span class="tag g4">'+(g.g4x2?'G4 x G4':'G4')+'</span>':'')+(g.status?'<span class="tag st'+(prev?' prev':'')+'">'+esc(g.status)+'</span>':'')+(dataProv(g)?'<span class="tag prov" title="Data e horário provisórios: o jogo deve cair em '+esc(dataProv(g))+'. Confirme quando sair a tabela detalhada.">data provisória: '+esc(dataProv(g))+'</span>':'')+(g.detentores||[]).map(function(d){return '<span class="tag det">'+esc(d)+'</span>';}).join('')+'</div><div class="vs">'+teamHTML(g.home)+' x '+teamHTML(g.away)+'</div><div class="sub">'+esc(g.phaseLabel)+', '+esc(g.stadium?g.stadium+' ('+g.city+')':g.city)+(g.region!=='?'?', base '+esc(g.crewRegion)+(g.crewRegion2?' (secundária '+esc(g.crewRegion2)+')':''):', região não definida')+(g.comp==='P'&&g.g4&&g.region!=='SP'&&g.crewRegion==='SP'&&!g.crewRegion2?', equipe sai de SP':'')+'</div>'+'</div><div class="roles" data-drop="ext" data-g="'+g.uid+'">'+(ext.length?ext.map(chipHTML).join(''):'<span class="note">Sem externa neste jogo</span>')+'</div><div class="bcol" data-drop="base" data-g="'+g.uid+'">'+(bs.length?bs.map(chipHTML).join(''):'<span class="note">Sem base</span>')+'</div></div>';
 }
-function renderProvBtns(){var el=$('provBtns');if(!el)return;el.innerHTML=['P','C'].map(function(c){var n=(S.games||[]).filter(function(g){return g.comp===c&&dataProv(g);}).length;return n?'<button class="btn small" data-provall="'+c+'" title="Tira o aviso de data provisória dos '+n+' jogos deste campeonato">Confirmar datas: '+compName(c)+' ('+n+')</button>':'';}).join(' ');}
-function renderDays(){renderProvBtns();
+function renderDays(){
   var ds=dayKeys().filter(function(d){return d>=filt.from&&d<=filt.to;}),out=[];
   ds.forEach(function(d){
     var all=games.filter(function(g){return g.date===d;});
     var gs=all.filter(function(g){
       if(filt.comp&&g.comp!==filt.comp)return false;
-      if(filt.club&&g.home!==filt.club&&g.away!==filt.club)return false;
-      if(filt.city&&g.city!==filt.city)return false;
       if(filt.det&&(g.detentores||[]).map(Engine.norm).indexOf(Engine.norm(filt.det))<0)return false;
       var ss=result.bySlotGame[g.uid]||[];
       if(filt.person&&!ss.some(function(s){return result.assign[s.key]===filt.person;}))return false;
@@ -2441,10 +2428,8 @@ function openSlot(key){
 }
 function setCont(uid,to,k){var g=S.games.filter(function(x){return x.uid===uid;})[0];if(!g)return;var def=applied().prem.conteudoRemoto===false?'ext':'base';k=+k||0;
   var cur=g.contLocal&&typeof g.contLocal==='object'?Object.assign({},g.contLocal):{0:(g.contLocal||''),1:(g.contLocal||'')};cur[k]=to===def?'':to;
-  freezeOthers(function(s){return s.game.uid===uid;});Object.keys(S.frozen||{}).forEach(function(x){if(x.indexOf(uid+'|')===0)delete S.frozen[x];});g.contLocal=(!cur[0]&&!cur[1])?'':cur;recompute();toast('Coordenação de conteúdo '+(to==='ext'?'na externa':'na base')+' neste jogo.');}
-/* Mudança manual numa vaga não mexe nas outras: congela todas as demais como estão. */
-function freezeOthers(skip){if(!result||S.pendente)return;S.frozen=S.frozen||{};result.slots.forEach(function(s){if(skip(s))return;if(S.locks[s.key]||(S.pendenteComp||{})[s.game.comp])return;if(result.gapSet[s.key]){if(!isIntent(s.key))S.frozen[s.key]='__vago__';return;}if(result.assign[s.key])S.frozen[s.key]=result.assign[s.key];});}
-function setLock(v){if(!curSlot)return;var ck=curSlot;freezeOthers(function(s){return s.key===ck;});if(S.frozen)delete S.frozen[ck];if(S.fixed)delete S.fixed[curSlot];if(v==null)delete S.locks[curSlot];else S.locks[curSlot]=v;$('dlgSlot').close();recompute();}
+  g.contLocal=(!cur[0]&&!cur[1])?'':cur;recompute();toast('Coordenação de conteúdo '+(to==='ext'?'na externa':'na base')+' neste jogo.');}
+function setLock(v){if(!curSlot)return;if(S.fixed)delete S.fixed[curSlot];if(v==null)delete S.locks[curSlot];else S.locks[curSlot]=v;$('dlgSlot').close();recompute();}
 
 /* ---------- jogo ---------- */
 var curGame=null;
@@ -2498,24 +2483,6 @@ function deleteGame(){
 /* ---------- Resumo ---------- */
 var sortKey='func',sortDir=1;
 function slotLine(k,extra){var s=result.byKey[k],g=s.game;return '<div><span class="d">'+dlabel(g.date)+' '+g.time+'</span>'+esc(Engine.ROLE_LABEL[s.role])+', '+esc(g.home)+' x '+esc(g.away)+' <span style="color:var(--muted)">('+compName(g.comp)+(extra?', '+esc(extra):'')+')</span></div>';}
-function alertFn(s){var r=s.role,c=s.game.comp;if(r==='base')return 'base-'+c;if(r==='exec'||r==='conteudo')return r;return c+'-'+r;}
-function alertNome(k){return result.gapSet[k]?'':(result.assign[k]||'');}
-function alertGroupsHTML(){
-  function ln(k,txt,btns){var s=result.byKey[k],g=s.game;return '<div class="alrow"><div><span class="d">'+dow(g.date)+' '+dlabel(g.date)+' '+(g.time||'')+'</span>'+esc(txt)+' <span style="color:var(--muted)">('+esc(Engine.ROLE_LABEL[s.role])+', '+esc(g.home)+' x '+esc(g.away)+', '+esc(g.city||'')+')</span></div><div class="alact">'+btns+'</div></div>';}
-  function bP(n){return n?'<button class="btn small" data-person="'+esc(n)+'">Abrir card de '+esc(n.split(' ')[0])+'</button>':'';}
-  function bS(k){return '<button class="btn small" data-aslot="'+k+'">Trocar pessoa</button>';}
-  function grp(cls,tit,expl,items){if(!items.length)return '';return '<details class="algrp '+cls+'" open><summary><b>'+tit+'</b> <span class="alcount">'+items.length+'</span></summary><p class="note" style="margin:4px 0 8px">'+expl+'</p>'+items.join('')+'</details>';}
-  var A={improviso:[],trava:[],secundaria:[]};result.alerts.forEach(function(a){(A[a.type]||A.trava).push(a);});
-  var out=grp('red','Acima do limite semanal','A pessoa trabalha mais dias na semana (seg a dom) do que o limite dela. Para resolver: troque alguma escala dela na semana ou aumente o limite no card da pessoa.',
-    result.weekViolations.map(function(v){return '<div class="alrow"><div><b>'+esc(v.nome)+'</b>: '+esc(v.msg.split(': ').slice(1).join(': '))+' <span style="color:var(--muted)">('+v.keys.length+' escalas na semana)</span></div><div class="alact">'+bP(v.nome)+'</div></div>';}))+
-  grp('amb','Improvisos','A pessoa está numa função que não está marcada no cadastro dela. Para resolver: habilite a função (vale daqui em diante, sem mexer no resto da escala) ou troque a pessoa.',
-    A.improviso.map(function(a){var s=result.byKey[a.key],n=alertNome(a.key),fn=alertFn(s),pp=S.people.filter(function(p){return p.nome===n;})[0],ja=pp&&(pp.funcoes||[]).indexOf(fn)>=0;
-      return ln(a.key,a.msg.replace(/^Improviso: /,''),(pp&&!ja?'<button class="btn small" data-afn="'+esc(fn)+'" data-ap="'+esc(n)+'">Habilitar '+esc(Engine.ROLE_LABEL[s.role])+' ('+compName(s.game.comp)+')</button>':'')+bS(a.key)+bP(n));}))+
-  grp('amb','Base secundária','A pessoa sai de outra região para cobrir o jogo. Para resolver: cadastre uma nova região (base) para a pessoa no card dela ou troque a pessoa.',
-    A.secundaria.map(function(a){var n=alertNome(a.key);return ln(a.key,a.msg,bS(a.key)+bP(n));}))+
-  grp('amb','Fora da regra','Escolha manual ou fixada que quebra uma regra (folga, indisponibilidade, pessoa inativa...). Para resolver: troque a pessoa ou ajuste a regra no card dela.',
-    A.trava.map(function(a){var n=alertNome(a.key);return ln(a.key,a.msg,bS(a.key)+bP(n));}));
-  return out||'<div>Nenhum alerta.</div>';}
 function renderResumo(){
   var gapsReal=result.gaps.filter(function(k){return !isIntent(k);});
   var nImp=result.alerts.filter(function(a){return a.type==='improviso';}).length,total=result.slots.length,assigned=result.slots.filter(function(s){return result.assign[s.key];}).length,trav=result.alerts.filter(function(a){return a.type==='secundaria';}).length,fora=result.alerts.length-trav-nImp;
@@ -2530,7 +2497,9 @@ function renderResumo(){
     (fora?'<div class="stat"><div class="v amb">'+fora+'</div><div class="l">escalas manuais ou fixadas fora da regra</div></div>':'');
   var nb=gapsReal.length+result.weekViolations.length;$('gapBadge').textContent=nb;$('gapBadge').style.display=nb?'':'none';$('gapBadge').title=gapsReal.length+' vagas abertas, '+result.weekViolations.length+' acima do limite semanal';
   $('gapList').innerHTML=gapsReal.length?gapsReal.map(function(k){return slotLine(k);}).join(''):'<div>Nenhuma vaga aberta.</div>';
-  $('alertList').innerHTML=alertGroupsHTML();
+  var ord={improviso:0,trava:1,secundaria:2};var als=result.alerts.slice().sort(function(a,b){return (ord[a.type]||0)-(ord[b.type]||0);});
+  var wv=result.weekViolations.map(function(v){return '<div style="color:var(--gap)"><b>'+esc(v.msg)+'</b> <span style="color:var(--muted)">('+v.keys.length+' escalas na semana; tire alguma para resolver)</span></div>';}).join('');
+  $('alertList').innerHTML=wv+(als.length?als.map(function(a){var s=result.byKey[a.key],g=s.game;return '<div><span class="d">'+dlabel(g.date)+' '+g.time+'</span>'+esc(a.msg)+' <span style="color:var(--muted)">('+esc(Engine.ROLE_LABEL[s.role])+', '+esc(g.home)+' x '+esc(g.away)+')</span></div>';}).join(''):(wv?'':'<div>Nenhum alerta.</div>'));
   var ordIx={},pByN={};peopleOrder().forEach(function(i,k){ordIx[S.people[i].nome]=k;pByN[S.people[i].nome]=S.people[i];});
   var rows=result.stats.slice().sort(function(a,b){if(sortKey==='func')return (ordIx[a.nome]||0)-(ordIx[b.nome]||0);var x=a[sortKey],y=b[sortKey];if(sortKey==='meta'){x=(+a.metaP||0)+(+a.metaC||0);y=(+b.metaP||0)+(+b.metaC||0);}if(sortKey==='nome')return sortDir*String(x).localeCompare(String(y));return sortDir*((x||0)-(y||0));});
   var cols=[['nome','Pessoa'],['total','Escalas'],['C','Copinha'],['P','Paulistão'],['base','Base'],['dias','Dias'],['semana','Pico semanal'],['seq','Maior sequência'],['meta','Metas (feito / meta)']];
@@ -2616,7 +2585,7 @@ function addProposal(changes,motivo,sim){
 }
 function applyProposal(id){
   var pr=proposals[+id.slice(1)];if(!pr||pr.state!=='open')return;
-  var chg={};pr.changes.forEach(function(c){chg[c.vaga]=1;});freezeOthers(function(s){return chg[s.key];});pr.changes.forEach(function(c){var k=c.vaga;if(S.frozen)delete S.frozen[k];if(S.fixed)delete S.fixed[k];var pn=String(c.pessoa||'');if(!pn)delete S.locks[k];else if(pn.toUpperCase()==='VAGO')S.locks[k]='__vago__';else S.locks[k]=pn;});
+  pr.changes.forEach(function(c){var k=c.vaga;if(S.fixed)delete S.fixed[k];var pn=String(c.pessoa||'');if(!pn)delete S.locks[k];else if(pn.toUpperCase()==='VAGO')S.locks[k]='__vago__';else S.locks[k]=pn;});
   pr.state='done';recompute();var d=$(id);d.classList.add('done');d.querySelector('.row').innerHTML='<span class="note">Aplicado. As escalas ficaram como escolha manual.</span>';
   chatTurns.push({role:'user',content:'[O usuário aplicou a proposta de ajuste.]'});
 }
@@ -3365,8 +3334,6 @@ segBind('wComp',function(v){wk.comp=v;renderSemana();});
 $('wSel').addEventListener('change',function(e){wk.sel=e.target.value;renderSemana();});
 $('wAll').addEventListener('change',function(e){wk.all=e.target.checked;renderSemana();});
 $('fPerson').addEventListener('change',function(e){filt.person=e.target.value;renderDays();});
-$('fClub').addEventListener('change',function(e){filt.club=e.target.value;renderDays();});
-$('fCity').addEventListener('change',function(e){filt.city=e.target.value;renderDays();});
 $('fDet').addEventListener('change',function(e){filt.det=e.target.value;renderDays();});
 $('fIssues').addEventListener('change',function(e){filt.issues=e.target.value;renderDays();});
 $('days').addEventListener('click',function(e){var c=e.target.closest('.chip');if(c){openSlot(c.dataset.slot);return;}var m=e.target.closest('[data-game]');if(m)openGame(m.dataset.game);});
@@ -3379,14 +3346,8 @@ $('days').addEventListener('dragleave',function(e){var z=e.target.closest('[data
 $('days').addEventListener('drop',function(e){var z=e.target.closest('[data-drop]');if(!z||!dragUid||z.dataset.g!==dragUid)return;e.preventDefault();var u=dragUid;dragUid=null;z.classList.remove('dropok');setCont(u,z.dataset.drop,dragK);});
 $('btnAddGame').addEventListener('click',function(){openGame(null);});
 function shownKeys(day){var keys=[];document.querySelectorAll(day?'#day-'+day+' .chip[data-slot]':'#days .chip[data-slot]').forEach(function(c){keys.push(c.dataset.slot);});return keys;}
-$('provBtns').addEventListener('click',function(e){var b=e.target.closest('[data-provall]');if(!b)return;var c=b.dataset.provall,gs=(S.games||[]).filter(function(g){return g.comp===c&&dataProv(g);});if(!gs.length)return;
-  if(!confirm('Marcar as datas dos '+gs.length+' jogos do '+compName(c)+' como confirmadas? O aviso de data provisória some. Dá para voltar um jogo específico ao editar o jogo.'))return;
-  gs.forEach(function(g){g.dataProv='conf';});S.prem.provComp=S.prem.provComp||{};S.prem.provComp[c]=false;try{var A9=JSON.parse(S.appliedJSON);A9.prem.provComp=clone(S.prem.provComp);S.appliedJSON=JSON.stringify(A9);}catch(_){}recompute();toast('Datas do '+compName(c)+' confirmadas.');});
 $('btnConfShown').addEventListener('click',function(){var k=shownKeys();if(!k.length)return;if(!confirm('Confirmar as escalas preenchidas dos jogos exibidos? Vagas abertas ficam de fora.'))return;var n=confirmSlots(k);recompute();toast(n+' escalas confirmadas.');});
 $('btnUnconfShown').addEventListener('click',function(){var k=shownKeys().filter(function(x){return S.confirm[x];});if(!k.length){toast('Nenhuma confirmação nos jogos exibidos.');return;}if(!confirm('Remover a confirmação de '+k.length+' escalas exibidas?'))return;k.forEach(function(x){delete S.confirm[x];});recompute();});
-$('days').addEventListener('click',function(e){var b=e.target.closest('[data-glock]');if(!b)return;e.stopPropagation();var u=b.dataset.glock,ss=(result.bySlotGame[u]||[]).filter(function(s){return !result.gapSet[s.key]&&result.assign[s.key];});S.confirm=S.confirm||{};var all=ss.length&&ss.every(function(s){return S.confirm[s.key];});
-  if(all){if(!confirm('Destravar este jogo? A escala dele deixa de ser confirmada e o automático pode voltar a mudar.'))return;ss.forEach(function(s){delete S.confirm[s.key];});recompute();toast('Jogo destravado.');}
-  else{confirmSlots(ss.filter(function(s){return !S.confirm[s.key];}).map(function(s){return s.key;}));recompute();toast('Jogo travado.');}},true);
 $('days').addEventListener('click',function(e){var b=e.target.closest('[data-confday]');if(!b)return;e.stopPropagation();var n=confirmSlots(shownKeys(b.dataset.confday));recompute();toast(n+' escalas do dia confirmadas.');},true);
 $('btnAddGame2').addEventListener('click',function(){openGame(null);});
 $('sBody').addEventListener('click',function(e){var cm=e.target.closest('[data-contmove]');if(cm){$('dlgSlot').close();setCont(cm.dataset.contmove,cm.dataset.to,cm.dataset.ck);return;}var o=e.target.closest('.opt');if(o)setLock(o.dataset.name);});
@@ -3414,11 +3375,6 @@ $('btnCopy').addEventListener('click',function(){copyText(tsv(escalaAOA()));});
 $('btnXlsx').addEventListener('click',downloadXlsx);
 $('btnSortFunc').addEventListener('click',function(){sortKey='func';sortDir=1;renderResumo();});
 $('btnCopyAgenda').addEventListener('click',function(){copyText(tsv(agendaAOA()));});
-$('alertList').addEventListener('click',function(e){var b=e.target.closest('[data-afn]');
-  if(b){var n=b.dataset.ap,fn=b.dataset.afn,p=S.people.filter(function(x){return x.nome===n;})[0];if(!p)return;if(!confirm('Habilitar '+b.textContent.replace('Habilitar ','')+' para '+n+'? O restante da escala não muda.'))return;
-    freezeOthers(function(){return false;});p.funcoes=(p.funcoes||[]).concat([fn]);try{var A=JSON.parse(S.appliedJSON);A.people.forEach(function(q){if(q.nome===n&&(q.funcoes||[]).indexOf(fn)<0)q.funcoes=(q.funcoes||[]).concat([fn]);});S.appliedJSON=JSON.stringify(A);}catch(_){}recompute();toast('Função habilitada para '+n+'.');return;}
-  b=e.target.closest('[data-aslot]');if(b){openSlot(b.dataset.aslot);return;}
-  b=e.target.closest('[data-person]');if(b)openFicha(b.dataset.person);});
 $('peopleStats').addEventListener('click',function(e){
   var th=e.target.closest('th[data-k]');if(th){var k=th.dataset.k;if(sortKey===k)sortDir=-sortDir;else{sortKey=k;sortDir=k==='nome'?1:-1;}renderResumo();return;}
   var b=e.target.closest('[data-person]');if(b){openFicha(b.dataset.person);}
