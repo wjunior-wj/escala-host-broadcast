@@ -168,6 +168,7 @@ dialog::backdrop{background:rgba(10,15,20,.45)}
 .opt.busy .nm{color:var(--muted)}
 .opt.cur{font-weight:700}
 .dlg-f{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+.glock{display:block;margin-top:6px;font:inherit;font-size:11px;padding:2px 6px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}.glock.on{background:var(--ink);color:var(--surface)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:9px 16px;border-radius:6px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}
 .toast.on{opacity:1}
 
@@ -381,6 +382,7 @@ table.cache input{width:110px}
       <button class="btn small" id="btnAddGame">Adicionar jogo</button>
       <button class="btn small" id="btnConfShown">Confirmar os jogos exibidos</button>
       <button class="btn small" id="btnUnconfShown">Limpar confirmação dos exibidos</button>
+      <span id="provBtns"></span>
     </div>
     <details class="panel" id="resumoBox"><summary>Resumo: vagas abertas e alertas</summary>
       <div class="stats" id="stats"></div>
@@ -2164,7 +2166,7 @@ var SH={db:null,user:null,on:false,ro:false,stale:false,applying:false,last:{},l
 function stable(o){if(Array.isArray(o))return '['+o.map(stable).join(',')+']';if(o&&typeof o==='object'){return '{'+Object.keys(o).sort().filter(function(k){return o[k]!==undefined;}).map(function(k){return JSON.stringify(k)+':'+stable(o[k]);}).join(',')+'}';}return JSON.stringify(o===undefined?null:o);}
 var GAME_FIELDS=['uid','comp','fase','date','time','city','stadium','home','away','status','g4Mode','qtd','hist','detentores','origem','importancia','contLocal','dataProv'];
 function stripGame(g){var o={};GAME_FIELDS.forEach(function(f){if(g[f]!==undefined)o[f]=g[f];});return o;}
-var CODE_VERSION=20261214.4;
+var CODE_VERSION=20261215.3;
 function shParts(){return {config:{prem:S.prem},people:{people:S.people},state:{fixed:S.fixed||{},frozen:S.frozen||{},pendente:!!S.pendente,pendenteComp:S.pendenteComp||{},v3:S.v3||0,lk2:1},applied:{json:S.appliedJSON||''}};}
 function kid(k){return k.replace(/\|/g,'~');}function unkid(k){return k.replace(/~/g,'|');}
 var KEYED={locks:function(){return S.locks||(S.locks={});},confirm:function(){return S.confirm||(S.confirm={});}};
@@ -2368,9 +2370,12 @@ function gameRow(g){
   var AP=applied().prem;
   var ext=ss.filter(function(s){return s.role!=='base'&&(s.role!=='conteudo'||Engine.contExterna(g,AP,s.k));}),bs=ss.filter(function(s){return s.role==='base'||(s.role==='conteudo'&&!Engine.contExterna(g,AP,s.k));});
   var prev=g.status==='previsão';
-  return '<div class="game '+g.comp+(prev?' prev':'')+'"><div class="t'+(dataProv(g)?' provt':'')+'">'+(g.time||'--:--')+(dataProv(g)?'<small>provisório</small>':'')+'</div><div class="m" data-game="'+g.uid+'" role="button" tabindex="0" title="Editar jogo"><div><span class="tag '+g.comp+'">'+compName(g.comp)+'</span>'+(g.g4?'<span class="tag g4">'+(g.g4x2?'G4 x G4':'G4')+'</span>':'')+(g.status?'<span class="tag st'+(prev?' prev':'')+'">'+esc(g.status)+'</span>':'')+(dataProv(g)?'<span class="tag prov" title="Data e horário provisórios: o jogo deve cair em '+esc(dataProv(g))+'. Confirme quando sair a tabela detalhada.">data provisória: '+esc(dataProv(g))+'</span>':'')+(g.detentores||[]).map(function(d){return '<span class="tag det">'+esc(d)+'</span>';}).join('')+'</div><div class="vs">'+teamHTML(g.home)+' x '+teamHTML(g.away)+'</div><div class="sub">'+esc(g.phaseLabel)+', '+esc(g.stadium?g.stadium+' ('+g.city+')':g.city)+(g.region!=='?'?', base '+esc(g.crewRegion)+(g.crewRegion2?' (secundária '+esc(g.crewRegion2)+')':''):', região não definida')+(g.comp==='P'&&g.g4&&g.region!=='SP'&&g.crewRegion==='SP'&&!g.crewRegion2?', equipe sai de SP':'')+'</div>'+'</div><div class="roles" data-drop="ext" data-g="'+g.uid+'">'+(ext.length?ext.map(chipHTML).join(''):'<span class="note">Sem externa neste jogo</span>')+'</div><div class="bcol" data-drop="base" data-g="'+g.uid+'">'+(bs.length?bs.map(chipHTML).join(''):'<span class="note">Sem base</span>')+'</div></div>';
+  var fil=ss.filter(function(s){return !result.gapSet[s.key]&&result.assign[s.key];}),lkd=fil.length&&fil.every(function(s){return S.confirm&&S.confirm[s.key];});
+  var lockBtn=fil.length?'<button type="button" class="glock'+(lkd?' on':'')+'" data-glock="'+g.uid+'" title="'+(lkd?'Jogo travado (escala confirmada). Clique para destravar.':'Travar este jogo: confirma a escala e o automático não muda mais.')+'">'+(lkd?'🔒 travado':'🔓 travar')+'</button>':'';
+  return '<div class="game '+g.comp+(prev?' prev':'')+'"><div class="t'+(dataProv(g)?' provt':'')+'">'+(g.time||'--:--')+(dataProv(g)?'<small>provisório</small>':'')+lockBtn+'</div><div class="m" data-game="'+g.uid+'" role="button" tabindex="0" title="Editar jogo"><div><span class="tag '+g.comp+'">'+compName(g.comp)+'</span>'+(g.g4?'<span class="tag g4">'+(g.g4x2?'G4 x G4':'G4')+'</span>':'')+(g.status?'<span class="tag st'+(prev?' prev':'')+'">'+esc(g.status)+'</span>':'')+(dataProv(g)?'<span class="tag prov" title="Data e horário provisórios: o jogo deve cair em '+esc(dataProv(g))+'. Confirme quando sair a tabela detalhada.">data provisória: '+esc(dataProv(g))+'</span>':'')+(g.detentores||[]).map(function(d){return '<span class="tag det">'+esc(d)+'</span>';}).join('')+'</div><div class="vs">'+teamHTML(g.home)+' x '+teamHTML(g.away)+'</div><div class="sub">'+esc(g.phaseLabel)+', '+esc(g.stadium?g.stadium+' ('+g.city+')':g.city)+(g.region!=='?'?', base '+esc(g.crewRegion)+(g.crewRegion2?' (secundária '+esc(g.crewRegion2)+')':''):', região não definida')+(g.comp==='P'&&g.g4&&g.region!=='SP'&&g.crewRegion==='SP'&&!g.crewRegion2?', equipe sai de SP':'')+'</div>'+'</div><div class="roles" data-drop="ext" data-g="'+g.uid+'">'+(ext.length?ext.map(chipHTML).join(''):'<span class="note">Sem externa neste jogo</span>')+'</div><div class="bcol" data-drop="base" data-g="'+g.uid+'">'+(bs.length?bs.map(chipHTML).join(''):'<span class="note">Sem base</span>')+'</div></div>';
 }
-function renderDays(){
+function renderProvBtns(){var el=$('provBtns');if(!el)return;el.innerHTML=['P','C'].map(function(c){var n=(S.games||[]).filter(function(g){return g.comp===c&&dataProv(g);}).length;return n?'<button class="btn small" data-provall="'+c+'" title="Tira o aviso de data provisória dos '+n+' jogos deste campeonato">Confirmar datas: '+compName(c)+' ('+n+')</button>':'';}).join(' ');}
+function renderDays(){renderProvBtns();
   var ds=dayKeys().filter(function(d){return d>=filt.from&&d<=filt.to;}),out=[];
   ds.forEach(function(d){
     var all=games.filter(function(g){return g.date===d;});
@@ -2428,8 +2433,10 @@ function openSlot(key){
 }
 function setCont(uid,to,k){var g=S.games.filter(function(x){return x.uid===uid;})[0];if(!g)return;var def=applied().prem.conteudoRemoto===false?'ext':'base';k=+k||0;
   var cur=g.contLocal&&typeof g.contLocal==='object'?Object.assign({},g.contLocal):{0:(g.contLocal||''),1:(g.contLocal||'')};cur[k]=to===def?'':to;
-  g.contLocal=(!cur[0]&&!cur[1])?'':cur;recompute();toast('Coordenação de conteúdo '+(to==='ext'?'na externa':'na base')+' neste jogo.');}
-function setLock(v){if(!curSlot)return;if(S.fixed)delete S.fixed[curSlot];if(v==null)delete S.locks[curSlot];else S.locks[curSlot]=v;$('dlgSlot').close();recompute();}
+  freezeOthers(function(s){return s.game.uid===uid;});Object.keys(S.frozen||{}).forEach(function(x){if(x.indexOf(uid+'|')===0)delete S.frozen[x];});g.contLocal=(!cur[0]&&!cur[1])?'':cur;recompute();toast('Coordenação de conteúdo '+(to==='ext'?'na externa':'na base')+' neste jogo.');}
+/* Mudança manual numa vaga não mexe nas outras: congela todas as demais como estão. */
+function freezeOthers(skip){if(!result||S.pendente)return;S.frozen=S.frozen||{};result.slots.forEach(function(s){if(skip(s))return;if(S.locks[s.key]||(S.pendenteComp||{})[s.game.comp])return;if(result.gapSet[s.key]){if(!isIntent(s.key))S.frozen[s.key]='__vago__';return;}if(result.assign[s.key])S.frozen[s.key]=result.assign[s.key];});}
+function setLock(v){if(!curSlot)return;var ck=curSlot;freezeOthers(function(s){return s.key===ck;});if(S.frozen)delete S.frozen[ck];if(S.fixed)delete S.fixed[curSlot];if(v==null)delete S.locks[curSlot];else S.locks[curSlot]=v;$('dlgSlot').close();recompute();}
 
 /* ---------- jogo ---------- */
 var curGame=null;
@@ -2585,7 +2592,7 @@ function addProposal(changes,motivo,sim){
 }
 function applyProposal(id){
   var pr=proposals[+id.slice(1)];if(!pr||pr.state!=='open')return;
-  pr.changes.forEach(function(c){var k=c.vaga;if(S.fixed)delete S.fixed[k];var pn=String(c.pessoa||'');if(!pn)delete S.locks[k];else if(pn.toUpperCase()==='VAGO')S.locks[k]='__vago__';else S.locks[k]=pn;});
+  var chg={};pr.changes.forEach(function(c){chg[c.vaga]=1;});freezeOthers(function(s){return chg[s.key];});pr.changes.forEach(function(c){var k=c.vaga;if(S.frozen)delete S.frozen[k];if(S.fixed)delete S.fixed[k];var pn=String(c.pessoa||'');if(!pn)delete S.locks[k];else if(pn.toUpperCase()==='VAGO')S.locks[k]='__vago__';else S.locks[k]=pn;});
   pr.state='done';recompute();var d=$(id);d.classList.add('done');d.querySelector('.row').innerHTML='<span class="note">Aplicado. As escalas ficaram como escolha manual.</span>';
   chatTurns.push({role:'user',content:'[O usuário aplicou a proposta de ajuste.]'});
 }
@@ -3346,8 +3353,14 @@ $('days').addEventListener('dragleave',function(e){var z=e.target.closest('[data
 $('days').addEventListener('drop',function(e){var z=e.target.closest('[data-drop]');if(!z||!dragUid||z.dataset.g!==dragUid)return;e.preventDefault();var u=dragUid;dragUid=null;z.classList.remove('dropok');setCont(u,z.dataset.drop,dragK);});
 $('btnAddGame').addEventListener('click',function(){openGame(null);});
 function shownKeys(day){var keys=[];document.querySelectorAll(day?'#day-'+day+' .chip[data-slot]':'#days .chip[data-slot]').forEach(function(c){keys.push(c.dataset.slot);});return keys;}
+$('provBtns').addEventListener('click',function(e){var b=e.target.closest('[data-provall]');if(!b)return;var c=b.dataset.provall,gs=(S.games||[]).filter(function(g){return g.comp===c&&dataProv(g);});if(!gs.length)return;
+  if(!confirm('Marcar as datas dos '+gs.length+' jogos do '+compName(c)+' como confirmadas? O aviso de data provisória some. Dá para voltar um jogo específico ao editar o jogo.'))return;
+  gs.forEach(function(g){g.dataProv='conf';});S.prem.provComp=S.prem.provComp||{};S.prem.provComp[c]=false;try{var A9=JSON.parse(S.appliedJSON);A9.prem.provComp=clone(S.prem.provComp);S.appliedJSON=JSON.stringify(A9);}catch(_){}recompute();toast('Datas do '+compName(c)+' confirmadas.');});
 $('btnConfShown').addEventListener('click',function(){var k=shownKeys();if(!k.length)return;if(!confirm('Confirmar as escalas preenchidas dos jogos exibidos? Vagas abertas ficam de fora.'))return;var n=confirmSlots(k);recompute();toast(n+' escalas confirmadas.');});
 $('btnUnconfShown').addEventListener('click',function(){var k=shownKeys().filter(function(x){return S.confirm[x];});if(!k.length){toast('Nenhuma confirmação nos jogos exibidos.');return;}if(!confirm('Remover a confirmação de '+k.length+' escalas exibidas?'))return;k.forEach(function(x){delete S.confirm[x];});recompute();});
+$('days').addEventListener('click',function(e){var b=e.target.closest('[data-glock]');if(!b)return;e.stopPropagation();var u=b.dataset.glock,ss=(result.bySlotGame[u]||[]).filter(function(s){return !result.gapSet[s.key]&&result.assign[s.key];});S.confirm=S.confirm||{};var all=ss.length&&ss.every(function(s){return S.confirm[s.key];});
+  if(all){if(!confirm('Destravar este jogo? A escala dele deixa de ser confirmada e o automático pode voltar a mudar.'))return;ss.forEach(function(s){delete S.confirm[s.key];});recompute();toast('Jogo destravado.');}
+  else{confirmSlots(ss.filter(function(s){return !S.confirm[s.key];}).map(function(s){return s.key;}));recompute();toast('Jogo travado.');}},true);
 $('days').addEventListener('click',function(e){var b=e.target.closest('[data-confday]');if(!b)return;e.stopPropagation();var n=confirmSlots(shownKeys(b.dataset.confday));recompute();toast(n+' escalas do dia confirmadas.');},true);
 $('btnAddGame2').addEventListener('click',function(){openGame(null);});
 $('sBody').addEventListener('click',function(e){var cm=e.target.closest('[data-contmove]');if(cm){$('dlgSlot').close();setCont(cm.dataset.contmove,cm.dataset.to,cm.dataset.ck);return;}var o=e.target.closest('.opt');if(o)setLock(o.dataset.name);});
