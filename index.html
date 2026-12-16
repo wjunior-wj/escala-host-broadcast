@@ -360,7 +360,7 @@ table.cache input{width:110px}
 </header>
 
 <main class="wrap">
-  <div class="dirty hide" id="dirtyBar" role="status"><span><b>Pessoas ou premissas mudaram.</b> A escala abaixo ainda segue as regras anteriores.</span><span><button class="btn small" id="btnDiscard">Descartar mudanças</button> <button class="btn primary small" id="btnRe2">Reescalar</button></span></div>
+  <div class="dirty hide" id="dirtyBar" role="status"><span><b>Pessoas ou premissas mudaram.</b> A escala abaixo ainda segue as regras anteriores.</span><span><button class="btn small" id="btnDiscard">Descartar mudanças</button> <button class="btn small" id="btnApplyKeep" title="As regras novas passam a valer nos avisos e nas próximas escolhas; ninguém troca de vaga">Aplicar sem mudar a escala</button> <button class="btn primary small" id="btnRe2">Reescalar</button></span></div>
   <div class="dirty done hide" id="reBar" role="status"></div>
   <div class="dirty hide" id="regBar" role="status" style="background:var(--gap-soft);border-color:var(--gap)"></div>
  <div class="dirty hide" id="staleBar" role="status" style="background:var(--gap-soft);border-color:var(--gap)"><span><b>Há uma versão nova da ferramenta.</b> Esta aba parou de salvar para não sobrescrever o trabalho da equipe. Recarregue a página para continuar editando.</span><button class="btn small" onclick="location.reload()">Recarregar</button></div>
@@ -2164,7 +2164,7 @@ var SH={db:null,user:null,on:false,ro:false,stale:false,applying:false,last:{},l
 function stable(o){if(Array.isArray(o))return '['+o.map(stable).join(',')+']';if(o&&typeof o==='object'){return '{'+Object.keys(o).sort().filter(function(k){return o[k]!==undefined;}).map(function(k){return JSON.stringify(k)+':'+stable(o[k]);}).join(',')+'}';}return JSON.stringify(o===undefined?null:o);}
 var GAME_FIELDS=['uid','comp','fase','date','time','city','stadium','home','away','status','g4Mode','qtd','hist','detentores','origem','importancia','contLocal','dataProv'];
 function stripGame(g){var o={};GAME_FIELDS.forEach(function(f){if(g[f]!==undefined)o[f]=g[f];});return o;}
-var CODE_VERSION=20261216.1;
+var CODE_VERSION=20261216.2;
 function shParts(){return {config:{prem:S.prem},people:{people:S.people},state:{fixed:S.fixed||{},frozen:S.frozen||{},pendente:!!S.pendente,pendenteComp:S.pendenteComp||{},v3:S.v3||0,lk2:1},applied:{json:S.appliedJSON||''}};}
 function kid(k){return k.replace(/\|/g,'~');}function unkid(k){return k.replace(/~/g,'|');}
 var KEYED={locks:function(){return S.locks||(S.locks={});},confirm:function(){return S.confirm||(S.confirm={});}};
@@ -3037,6 +3037,9 @@ $('zGo').addEventListener('click',function(){
   S.pendenteComp=Object.assign({},S.pendenteComp||{},comps);
   $('dlgZero').close();recompute();toast('Escala zerada. Use Montar escala quando quiser preencher de novo.');});
 $('btnRe2').addEventListener('click',openRe);
+$('btnApplyKeep').addEventListener('click',function(){if(!result)return;S.fixed=S.fixed||{};var pc=S.pendenteComp||{};
+  result.slots.forEach(function(s){var n=result.assign[s.key];if(!n||result.gapSet[s.key]||S.locks[s.key]||pc[s.game.comp])return;S.fixed[s.key]=n;});
+  S.appliedJSON=cfgStr();recompute();toast('Mudanças aplicadas. Ninguém trocou de vaga; os avisos já usam os dados novos.');});
 $('btnMontar').addEventListener('click',openRe);
 $('reCancel').addEventListener('click',function(){$('dlgRe').close();});
 $('reGo').addEventListener('click',doRe);
