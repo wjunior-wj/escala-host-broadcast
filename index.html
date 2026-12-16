@@ -1947,7 +1947,7 @@ var Engine = (function () {
     var weekViol = {}, weekViolations = [], slotByKey = {};
     allSlots.forEach(function (s) { slotByKey[s.key] = s; });
     all.forEach(function (p) {
-      var ps = st[p.nome], L = limits(p);
+      var lo = ((opts || {}).limOf || {})[p.nome], ps = st[p.nome], L = limits(lo ? Object.assign({}, p, lo) : p);
       Object.keys(ps.weeks).forEach(function (w) {
         var x = ps.weeks[w], ne = cnt(x.ext), nb = cnt(x.base), na = cnt(x.all), why2 = [];
         if (ne > L.ext) why2.push(ne + ' dias de externa (limite ' + L.ext + ')');
@@ -2164,7 +2164,7 @@ var SH={db:null,user:null,on:false,ro:false,stale:false,applying:false,last:{},l
 function stable(o){if(Array.isArray(o))return '['+o.map(stable).join(',')+']';if(o&&typeof o==='object'){return '{'+Object.keys(o).sort().filter(function(k){return o[k]!==undefined;}).map(function(k){return JSON.stringify(k)+':'+stable(o[k]);}).join(',')+'}';}return JSON.stringify(o===undefined?null:o);}
 var GAME_FIELDS=['uid','comp','fase','date','time','city','stadium','home','away','status','g4Mode','qtd','hist','detentores','origem','importancia','contLocal','dataProv'];
 function stripGame(g){var o={};GAME_FIELDS.forEach(function(f){if(g[f]!==undefined)o[f]=g[f];});return o;}
-var CODE_VERSION=20261215.96;
+var CODE_VERSION=20261216.1;
 function shParts(){return {config:{prem:S.prem},people:{people:S.people},state:{fixed:S.fixed||{},frozen:S.frozen||{},pendente:!!S.pendente,pendenteComp:S.pendenteComp||{},v3:S.v3||0,lk2:1},applied:{json:S.appliedJSON||''}};}
 function kid(k){return k.replace(/\|/g,'~');}function unkid(k){return k.replace(/~/g,'|');}
 var KEYED={locks:function(){return S.locks||(S.locks={});},confirm:function(){return S.confirm||(S.confirm={});}};
@@ -2293,11 +2293,12 @@ var _apStr=null,_apObj=null;
 function cfgStr(){return JSON.stringify({prem:S.prem,people:S.people});}
 function applied(){if(!S.appliedJSON)S.appliedJSON=cfgStr();if(S.appliedJSON!==_apStr){_apStr=S.appliedJSON;_apObj=JSON.parse(_apStr);}return _apObj;}
 function isDirty(){return S.appliedJSON!==cfgStr();}
+function limOfNow(){var o={};(S.people||[]).forEach(function(p){if(p.nome)o[p.nome]={semanaExt:p.semanaExt,semanaBase:p.semanaBase};});return o;}
 function recompute(){
   var A=applied();games=S.games;Engine.decorate(games,A.prem);
   var sk=S.pendenteComp&&(S.pendenteComp.C||S.pendenteComp.P)?S.pendenteComp:null;
   var apN={};A.people.forEach(function(p){apN[p.nome]=1;});var novos=(S.people||[]).filter(function(p){return p.nome&&!apN[p.nome];}).map(function(p){return Object.assign({},p,{_soManual:1});});
-  result=Engine.run(games,novos.length?A.people.concat(novos):A.people,A.prem,allLocks(),{manualOnly:!!S.pendente,skipComps:sk});
+  result=Engine.run(games,novos.length?A.people.concat(novos):A.people,A.prem,allLocks(),{manualOnly:!!S.pendente,skipComps:sk,limOf:limOfNow()});
   result.byKey={};result.slots.forEach(function(s){result.byKey[s.key]=s;});
   result.alertBy={};result.alerts.forEach(function(a){(result.alertBy[a.key]=result.alertBy[a.key]||[]).push(a);});
   result.gapSet={};result.gaps.forEach(function(k){result.gapSet[k]=1;});
