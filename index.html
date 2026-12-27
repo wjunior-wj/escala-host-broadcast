@@ -329,6 +329,29 @@ table.cache input{width:110px}
 .diffp .add{color:var(--cop)} .diffp .rm{color:var(--gap)} .diffp .ch{color:var(--warn)}
 .diffp div{font-size:14px}
 @media (max-width:820px){.ways{grid-template-columns:1fr}.fgrid{grid-template-columns:1fr}.qgrid{grid-template-columns:1fr 1fr}}
+.ptcats{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+.ptcats button{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:6px 10px;cursor:pointer;font-size:14px}
+.ptcats button b{margin-right:5px}
+.ptcats button.g b{color:var(--gap)}.ptcats button.a b{color:var(--warn)}
+.ptcats button[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.ptj{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:0 0 8px}
+.ptj h4{margin:0;font-size:16px}.ptj .m{color:var(--muted);font-size:13px}
+.ptv{display:flex;gap:6px 18px;flex-wrap:wrap;margin:8px 0 0;font-size:14px}
+.ptv span i{font-style:normal;color:var(--muted);font-size:12px;margin-right:5px}
+.ptv .vz{color:var(--gap);font-weight:600}
+.pti{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
+.pti li{padding:4px 9px;border-radius:5px;margin-top:4px;background:var(--warn-soft)}
+.pti li.g{background:var(--gap-soft)}
+.ptnm{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:5px 0}
+.ptfx{display:flex;gap:6px 10px;flex-wrap:wrap;align-items:center;margin-top:5px}
+.ptfx a{font-size:13px;color:inherit}
+.ptfx label{display:flex;gap:6px;align-items:center;font-size:13px}
+.ptp{background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.ptp:hover{text-decoration-color:currentColor}
+.ptfoco{outline:3px solid var(--warn);outline-offset:4px;border-radius:6px}
+.ptnl{display:block;margin-bottom:12px;font-size:13px;color:var(--muted)}
+.ptnl select{display:block;width:100%;margin-top:3px;border:1px solid var(--line);border-radius:5px;padding:6px 8px;background:var(--surface);color:var(--ink)}
+main:has(#v-portal.on)>#dirtyBar,main:has(#v-portal.on)>#pendBar,main:has(#v-portal.on)>#regBar{display:none}
 </style>
 </head>
 <body>
@@ -354,6 +377,7 @@ table.cache input{width:110px}
       <button role="tab" data-tab="jogos" aria-selected="false">Jogos</button>
       <button role="tab" data-tab="ranking" aria-selected="false">Ranking</button>
       <button role="tab" data-tab="versoes" aria-selected="false">Versões</button>
+      <button role="tab" data-tab="portal" aria-selected="false">Portal <span class="badge hide" id="ptBadge">0</span></button>
       <button role="tab" data-tab="avancado" aria-selected="false">Avançado</button>
     </nav>
   </div>
@@ -490,6 +514,36 @@ table.cache input{width:110px}
     <div id="sedeRules"></div>
   </section>
 
+  <section class="view" id="v-portal">
+    <div class="toolbar" id="ptTop">
+      <a class="btn primary" id="ptFav" href="#portal" title="Arraste para a barra de favoritos">Levar para a Escala</a>
+      <span class="note" id="ptQuando" style="margin:0"></span>
+      <button class="btn small" id="ptAdd">Adicionar colaborador</button>
+      <button class="btn small hide" id="ptApagar">Apagar os dados do Portal deste navegador</button>
+    </div>
+    <details class="panel" id="ptAjuda"><summary>Como trazer os dados do Portal</summary>
+      <ol>
+        <li>Mostre a barra de favoritos do navegador (Ctrl+Shift+B) e <b>arraste</b> o botão “Levar para a Escala” para ela. Só na primeira vez.</li>
+        <li>Abra o Portal de Controle, já logado, e clique nesse favorito.</li>
+        <li>Esta tela abre com a escala e as inconsistências. Cadastro, regras e regiões se corrigem aqui mesmo, e os avisos se atualizam na hora. Quem está em cada jogo se corrige no Portal; depois, clique no favorito de novo.</li>
+      </ol>
+      <p class="note">O favorito só lê, com o que o seu usuário já pode ver. Não grava nada no Portal. Os dados ficam só neste navegador.</p>
+    </details>
+    <div id="ptAvisos"></div>
+    <div id="ptCorpo" class="hide">
+      <div class="toolbar">
+        <label>De <input type="date" id="ptDe"></label>
+        <label>Até <input type="date" id="ptAte"></label>
+        <label>Campeonato <select id="ptCamp"></select></label>
+        <label>Pessoa <select id="ptPes"></select></label>
+        <label><input type="checkbox" id="ptSo"> Só jogos com inconsistência</label>
+      </div>
+      <div class="ptcats" id="ptCats" role="group" aria-label="Tipos de inconsistência"></div>
+      <details class="panel" id="ptNomes"><summary></summary><div class="list" id="ptNomesL"></div></details>
+      <div id="ptDias"></div>
+    </div>
+  </section>
+
   <section class="view" id="v-avancado">
     <p class="note">Ajustes do sistema. No dia a dia não é preciso mexer aqui. Os nomes de cada plano (quem coordena G4, plano de produção, produção de campo sem G4, monitoração) agora ficam no card de cada pessoa, na aba Pessoas.</p>
     <h2>Cachês por jogo</h2>
@@ -553,6 +607,23 @@ table.cache input{width:110px}
     <div id="fpInfo"></div>
   </div>
   <div class="dlg-f"><button class="btn danger" id="fpDel">Remover pessoa</button><button class="btn" id="fpPdf">Preparar envio</button><button class="btn" id="fpSee">Ver na escala</button><button class="btn primary" id="fpClose">Fechar</button></div>
+</dialog>
+<dialog id="dlgPtNovo">
+  <div class="dlg-h"><b id="ptnTit"></b><div>Entra no cadastro da ferramenta. Nada muda no Portal.</div></div>
+  <div class="dlg-b">
+    <label id="ptnLigaBox" class="ptnl">É alguém que já está no cadastro?<select id="ptnLiga"></select></label>
+    <div id="ptnDados">
+      <div class="fgrid">
+        <label style="grid-column:1/-1">Nome<input type="text" id="ptnNome"></label>
+        <div class="ptnl" style="grid-column:1/-1;margin:0">Funções<div class="fchips" style="flex-wrap:wrap" id="ptnFuncs"></div></div>
+        <label>Região na Copinha<select id="ptnRC"></select></label>
+        <label>Região no Paulistão<select id="ptnRP"></select></label>
+      </div>
+      <label class="row" style="margin:10px 0 0"><input type="checkbox" id="ptnLocal"> Profissional local</label>
+    </div>
+    <p class="note" id="ptnErr" role="alert" style="color:var(--gap);margin:8px 0 0"></p>
+  </div>
+  <div class="dlg-f"><button class="btn" id="ptnCancel">Cancelar</button><button class="btn" id="ptnCard">Cadastrar e abrir o card</button><button class="btn primary" id="ptnOk">Cadastrar</button></div>
 </dialog>
 <dialog id="dlgZero">
   <div class="dlg-h"><b>Zerar escala</b><div>Tira todas as pessoas das vagas do campeonato escolhido. As vagas ficam “a escalar” até você montar a escala de novo.</div></div>
@@ -3597,6 +3668,375 @@ if(!S.prem.migRegras6){S.prem.migRegras6=1;(function(){
 }
 migrate();
 recompute();
+/* ---------- Portal de Controle: visualizador (só leitura) ---------- */
+var PT_ORIGEM='https://portal-de-controle.vercel.app',PT_KEY='escalaHB.portal',PT_LIG='escalaHB.portalNomes';
+var PT={d:null,r:null,cat:'',lig:{}};
+var PT_COL=[['coordenador_um','coord','Coordenador UM'],['produtor_um','prod','Produtor UM'],['produtor_campo','campo','Produtor Campo'],['producao_executiva','exec','Produção Executiva'],['monitoracao','base','Monitoração']];
+var PT_CATS=[['conflito','g','Conflito de agenda'],['folga','g','Folga ou indisponível'],['recusa','g','Presença recusada'],['limite','a','Limite semanal'],['descanso','a','Descanso ou viagem'],['regra','a','Fora das regras'],['funcao','a','Função não habilitada'],['vaga','a','Vaga aberta'],['dados','a','Dados do jogo'],['resposta','a','Falta resposta'],['nome','a','Nome não reconhecido']];
+
+/* Roda dentro do Portal, com a sessão de quem clicou. Só faz GET. Não pode depender de nada de fora. */
+function ptFavorito(destino,origem){
+  if(location.origin!==origem){alert('Abra o Portal de Controle e clique neste favorito lá.');return;}
+  var alvo=new URL(destino).origin,w=window.open(destino+'#portal','escalaPortal');
+  if(!w){alert('O navegador bloqueou a nova aba. Libere pop-ups para o Portal e clique de novo.');return;}
+  var avisos=[];
+  (async function(){
+    var ses=null,ref='';
+    for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i),m=/^sb-([a-z0-9]+)-auth-token$/.exec(k);if(m){ref=m[1];ses=JSON.parse(localStorage.getItem(k));}}
+    if(!ses||!ses.access_token)throw new Error('Entre no Portal com a sua conta e clique de novo.');
+    if(ses.expires_at&&ses.expires_at*1000<Date.now()+5000)throw new Error('Sua sessão do Portal expirou. Recarregue a página do Portal e clique de novo.');
+    var chave='',ss=[].slice.call(document.querySelectorAll('script[src]'));
+    for(var s=0;s<ss.length&&!chave;s++){var u=new URL(ss[s].src,location.href);if(u.origin!==location.origin)continue;var mk=/eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+/.exec(await(await fetch(u.href)).text());if(mk)chave=mk[0];}
+    if(!chave)throw new Error('O Portal mudou por dentro e o favorito precisa de ajuste (chave pública não encontrada).');
+    async function ler(tab,q,ordem){
+      var out=[];
+      for(var de=0;de<60000;de+=1000){
+        var r=await fetch('https://'+ref+'.supabase.co/rest/v1/'+tab+'?'+q+'&order='+ordem+'&limit=1000&offset='+de,{method:'GET',headers:{apikey:chave,Authorization:'Bearer '+ses.access_token}});
+        if(!r.ok)throw new Error(tab+': '+r.status);
+        var l=await r.json();out=out.concat(l);if(l.length<1000)break;
+      }
+      return out;
+    }
+    async function tenta(rot,f){try{return await f();}catch(e){avisos.push(rot+' ('+e.message+')');return [];}}
+    var campos='id,campeonato,fase_rodada,data,horario,cidade,estadio,mandante,visitante,transmissao,coordenador_um,produtor_um,produtor_campo,producao_executiva,monitoracao,escala_publicada',esc;
+    try{esc=await ler('escala_geral','select='+campos+',confirmada_em','id');}catch(e){esc=await ler('escala_geral','select='+campos,'id');}
+    var hoje=new Date(Date.now()-31*864e5).toISOString().slice(0,10);
+    var p=await Promise.all([
+      tenta('confirmações',function(){return ler('escala_confirmacoes','select=origem,jogo_ref,funcao,status,mudou_em&origem=eq.escala_geral','jogo_ref,funcao');}),
+      tenta('confirmações marcadas pela equipe',function(){return ler('escala_marcas','select=origem,jogo_ref,funcao,pessoa,estado&origem=eq.escala_geral','jogo_ref,funcao,pessoa');}),
+      tenta('pessoas das folgas',function(){return ler('folgas_pessoas','select=id,nome,nomes_escala','id');}),
+      tenta('folgas',async function(){var c=await ler('folgas_categorias','select=id,nome&disponivel=eq.false','id');if(!c.length)return [];
+        var n={};c.forEach(function(x){n[x.id]=x.nome;});
+        return (await ler('folgas_dias','select=pessoa_id,dia,categoria_id&dia=gte.'+hoje+'&categoria_id=in.('+c.map(function(x){return x.id;}).join(',')+')','pessoa_id,dia')).map(function(x){return {pessoa_id:x.pessoa_id,dia:x.dia,categoria:n[x.categoria_id]};});}),
+      tenta('campeonatos',function(){return ler('competitions','select=id,slug,label,escala_camps','id');}),
+      tenta('campeonatos sem confirmação',function(){return ler('portal_settings','select=key,value&key=eq.campeonatos_sem_confirmacao','key');}),
+      tenta('tabela de jogos',async function(){var v=await ler('escala_jogo_vinculo','select=escala_id,jogo_ref','escala_id,jogo_ref'),ids=v.map(function(x){return x.jogo_ref;}).filter(function(x){return /^[\w-]+$/.test(x);}),ev={},o=[];
+        var uu=ids.filter(function(x){return /^[0-9a-f]{8}-/i.test(x);});if(!uu.length)uu=ids;
+        for(var a=0;a<uu.length;a+=80)(await ler('competition_events','select=id,data:data->>data,hora:data->>hora_brt,cidade:data->>cidade,estadio:data->>estadio,mandante:data->>mandante,visitante:data->>visitante&id=in.('+uu.slice(a,a+80).join(',')+')','id')).forEach(function(e){ev[e.id]=e;});
+        v.forEach(function(x){if(ev[x.jogo_ref])o.push(Object.assign({},ev[x.jogo_ref],{escala_id:x.escala_id}));});return o;})
+    ]);
+    return {tipo:'escala-portal',v:1,em:new Date().toISOString(),avisos:avisos,escala:esc,confirmacoes:p[0],marcas:p[1],pessoas:p[2],folgas:p[3],campeonatos:p[4],semConfirmacao:p[5].length?p[5][0].value:[],jogos:p[6]};
+  })().then(function(d){
+    var n=0,t=setInterval(function(){if(n++>300||w.closed){fim();if(!w.closed)alert('A aba da Escala não respondeu. Feche-a e clique no favorito de novo.');return;}w.postMessage(d,alvo);},400);
+    function ouvir(e){if(e.origin===alvo&&e.source===w&&e.data&&e.data.tipo==='escala-portal-ok'&&e.data.em===d.em)fim();}
+    function fim(){clearInterval(t);window.removeEventListener('message',ouvir);}
+    window.addEventListener('message',ouvir);
+  },function(e){w.close();alert('Não deu para ler a escala. '+e.message);});
+}
+
+function ptCompact(s){return Engine.norm(s).replace(/[^a-z0-9]/g,'');}
+/* Tira telefone, parênteses e sufixo de emissora, como o Portal faz ao comparar nomes. */
+function ptLimpa(n){return String(n||'').replace(/\s*\([^)]*\)\s*/g,' ').replace(/[\s/-]*(\(?\d{2}\)?[\s.-]?)?\d{4,5}[\s.-]?\d{4}\s*$/,'').replace(/[\s-]+(record news|record|youtube|yt|premiere|caz[eé]tv|amazon|tnt|hbo)\s*$/i,'').replace(/\s+cobre\s*$/i,'').trim();}
+function ptCelula(v){
+  var t=String(v==null?'':v).trim();
+  if(/^n[aã]o$/i.test(t)||/^n\/a$/i.test(t))return {nao:true,nomes:[]};
+  return {nao:false,nomes:t.split(/[\/;+\n]/).map(ptLimpa).filter(function(x){return x&&!/^(sim|x|\?|-+|—|a definir|tbd|a confirmar|n|a)$|^sem /i.test(x);})};
+}
+function ptComp(c){var n=Engine.norm(c);if(/fem|\bf\b|feminino/.test(n))return 'X';if(/copinha|copa sp|copa sao paulo|junior/.test(n))return 'C';if(/paulist/.test(n)&&!/sub|\ba ?[234]\b/.test(n))return 'P';return 'X';}
+function ptData(v,camp){
+  var s=String(v||'').trim(),m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s);if(m)return m[1]+'-'+m[2]+'-'+m[3];
+  m=/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(s);if(!m||+m[2]<1||+m[2]>12||+m[1]<1||+m[1]>31)return '';
+  function iso(y){return y+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);}
+  if(m[3])return iso(m[3].length===2?2000+ +m[3]:+m[3]);
+  var y=/(?:\b|20)(2\d)\s*$/.exec(String(camp||''));if(y)return iso(2000+ +y[1]);
+  var h=+new Date(),a=new Date().getFullYear();
+  return [a-1,a,a+1].map(iso).sort(function(p,q){return Math.abs(new Date(p+'T12:00')-h)-Math.abs(new Date(q+'T12:00')-h);})[0];
+}
+function ptHora(v){var m=/(\d{1,2})\s*[:h]\s*(\d{2})?/i.exec(String(v||''));return m&&+m[1]<24?('0'+m[1]).slice(-2)+':'+(m[2]||'00'):'';}
+
+/* Liga o nome da célula à pessoa cadastrada aqui. */
+function ptLigador(d){
+  var by={},memo={};S.people.forEach(function(p){if(p.nome)by[ptCompact(p.nome)]=p.nome;});
+  var fol=(d.pessoas||[]).map(function(p){return {id:p.id,ks:[p.nome].concat(p.nomes_escala||[]).map(ptLimpa).map(ptCompact).filter(Boolean)};});
+  function toks(n){return Engine.norm(n).split(' ').filter(function(x){return x&&!/^(de|da|do|dos|das|e)$/.test(x);});}
+  function parecidos(n){var a=toks(n);if(!a.length)return [];return S.people.filter(function(p){var b=toks(p.nome);if(!b.length||a[0]!==b[0])return false;var c=a.length<=b.length?a:b,l=c===a?b:a;return c.every(function(x){return l.indexOf(x)>=0;});}).map(function(p){return p.nome;});}
+  return function(n){
+    var k=ptCompact(n);if(memo[k])return memo[k];
+    var f=fol.filter(function(x){return x.ks.indexOf(k)>=0;})[0],r={cel:n,k:k,nome:'',modo:'',folga:f?f.id:null};
+    if(PT.lig[k]&&S.people.some(function(p){return p.nome===PT.lig[k];})){r.nome=PT.lig[k];r.modo='manual';}
+    else if(by[k]){r.nome=by[k];r.modo='igual';}
+    else{
+      if(f)f.ks.some(function(x){if(by[x]){r.nome=by[x];r.modo='apelido';return true;}});
+      if(!r.nome){var c=parecidos(n);if(c.length===1){r.nome=c[0];r.modo='parecido';}}
+    }
+    if(!r.folga&&r.nome){var g=fol.filter(function(x){return x.ks.indexOf(ptCompact(r.nome))>=0;})[0];if(g)r.folga=g.id;}
+    r.id=r.nome?'p:'+r.nome:'n:'+k;
+    return memo[k]=r;
+  };
+}
+
+function ptAnalisa(d){
+  var prem=clone(S.prem),people=clone(S.people),liga=ptLigador(d),corte=(+prem.ano-1)+'-12-01',hj=ptHoje();
+  var ev={};(d.jogos||[]).forEach(function(e){ev[e.escala_id]=e;});
+  var lista=[],semData=0;
+  (d.escala||[]).forEach(function(r){
+    var e=ev[r.id]||{},x={id:String(r.id),camp:r.campeonato||'Sem campeonato',comp:ptComp(r.campeonato),fase:r.fase_rodada||'',pub:!!r.escala_publicada||!!r.confirmada_em,forcada:!!r.confirmada_em,itens:[],vagas:[]};
+    x.date=ptData(r.data||e.data,r.campeonato);x.time=ptHora(r.horario||e.hora);
+    x.home=String(r.mandante||e.mandante||'').trim();x.away=String(r.visitante||e.visitante||'').trim();
+    var o={campeonato:x.comp==='C'?'Copinha':'Paulistão',fase:x.fase,data:x.date,hora:x.time,cidade:r.cidade||e.cidade||'',estadio:r.estadio||e.estadio||'',mandante:x.home,visitante:x.away,detentor:r.transmissao||''};
+    var row=x.date?Engine.rowsFromObjects([o],{year:prem.ano}).rows[0]:null;
+    x.city=row?row.city:String(o.cidade).trim();x.stadium=row?row.stadium:String(o.estadio).trim();x.det=row?row.det:[];
+    PT_COL.forEach(function(c){var cel=ptCelula(r[c[0]]);x.vagas.push({col:c[0],role:c[1],rot:c[2],nao:cel.nao,ps:cel.nomes.map(liga)});});
+    if(!x.date){if(x.vagas.some(function(v){return v.ps.length;}))semData++;return;}
+    if(x.date<corte)return;
+    x.evento=!x.home&&!x.away;x.ev=ev[r.id]||null;
+    if(x.comp!=='X'&&!x.evento){x.g=Engine.gameFromRow(row,'portal');x.g.uid='pt'+x.id;x.g.semHora=!x.time;if(!x.time)x.g.time='16:00';}
+    lista.push(x);
+  });
+  lista.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.time||'99')<(b.time||'99')?-1:1;});
+  function add(x,cat,msg,pes,fix){if(!x.itens.some(function(i){return i.msg===msg;}))x.itens.push({cat:cat,msg:msg,pes:pes||'',fix:fix||[]});}
+  function card(n,foco,t){return {a:'card',t:t||'Abrir o card',n:n,foco:foco||''};}
+
+  /* 1. regras da ferramenta, com o motor de escala avaliando sem escalar ninguém */
+  var gs=lista.filter(function(x){return x.g;}),porUid={},locks={};
+  Engine.decorate(gs.map(function(x){porUid[x.g.uid]=x;return x.g;}),prem);
+  gs.forEach(function(x){
+    var def=Engine.defaultQtd(x.g,prem);x.g.qtd={conteudo:0};
+    x.vagas.forEach(function(v){
+      var cad=v.ps.filter(function(p){return p.nome;});
+      x.g.qtd[v.role]=cad.length;cad.forEach(function(p,i){locks[x.g.uid+'|'+v.role+'|'+i]=p.nome;});
+      v.falta=v.nao?0:Math.max(0,(def[v.role]||0)-v.ps.length);
+    });
+  });
+  function roda(pr,pe){var g=gs.map(function(x){return x.g;});Engine.decorate(g,pr);return Engine.run(g,pe,pr,locks,{manualOnly:true});}
+  /* folga e folgaSeparada servem para planejar; numa escala pronta gerariam aviso falso */
+  var cheia=clone(prem);cheia.regras=(cheia.regras||[]).filter(function(r){return r.tipo!=='folga'&&r.tipo!=='folgaSeparada';});
+  var neutra=clone(prem);neutra.regras=[];neutra.soRegiao=false;neutra.mesmaBase=false;['coordG4','campoSemG4','coordSemG4','prodPlan','planoMon'].forEach(function(k){if(neutra[k])neutra[k].ativo=false;});
+  var pn=clone(people);pn.forEach(function(p){p.clubeFixo='';p.detBloq='';});
+  var rn=roda(neutra,pn),rc=roda(cheia,people);
+  var estim={};gs.forEach(function(x){if(x.g.semHora)x.vagas.forEach(function(v){v.ps.forEach(function(p){(estim[p.nome]=estim[p.nome]||{})[x.date]=1;});});});
+  function motivo(a){var m=/\((.*)\)$/.exec(a.msg);return m?m[1]:a.msg;}
+  function quem(a){return locks[a.key]||'';}
+  rn.alerts.forEach(function(a){if(a.type!=='trava')return;var x=porUid[a.key.split('|')[0]],n=quem(a),m=motivo(a);if(!x)return;
+    if(/^indispon/.test(m))add(x,'folga',n+' está '+m+' no cadastro da ferramenta'+(x.g.semHora?' (jogo sem horário; estimei 16:00)':''),n,[{a:'indisp',t:'Editar indisponibilidades',n:n}]);
+    else if(/descanso/.test(m)){var es=estim[n]||{},q=es[x.date]||es[addDays(x.date,-1)]||es[addDays(x.date,1)];add(x,'descanso',n+': pouco descanso ou deslocamento apertado com o jogo do dia anterior ou seguinte'+(q?' (há jogo sem horário; estimei 16:00)':''),n,[card(n,'campo:descansoMin','Editar descanso mínimo')]);}
+    else if(/já tem jogo/.test(m))add(x,'conflito',n+' já tem outra monitoração no mesmo horário ou passou do máximo de jogos no dia',n,[card(n,'campo:baseCap','Editar jogos de base por dia')]);
+    else if(/não está ativo/.test(a.msg))add(x,'regra',n+' está inativo no cadastro da ferramenta',n,[{a:'ativar',t:'Reativar',n:n},card(n)]);
+  });
+  rc.alerts.forEach(function(a){var x=porUid[a.key.split('|')[0]],n=quem(a),m=motivo(a);if(!x)return;
+    if(a.type==='improviso')add(x,'funcao',a.msg.replace(/^Improviso: /,''),n,ptFixFuncao(x,a.key.split('|')[1],n).concat(card(n,'campo:funcoes')));
+    /* 'secundaria' não entra: base secundária cadastrada é permitida */
+    else if(a.type==='trava'&&!/^indispon|descanso|já tem jogo|já escalado|limite semanal|não está ativo|cidade sem região/.test(m)&&!/não está ativo/.test(a.msg))add(x,'regra',n+': '+m,n,ptFixRegra(x,a.key.split('|')[1],n,m));
+  });
+  rn.weekViolations.forEach(function(v){var k=v.keys[v.keys.length-1],x=k&&porUid[k.split('|')[0]];if(x)add(x,'limite',v.msg,v.nome,[card(v.nome,/externa|trabalho/.test(v.msg)?'campo:semanaExt':'campo:semanaBase','Editar limite semanal')]);});
+
+  /* 2. mesma pessoa em mais de um jogo no dia, em todos os campeonatos */
+  var dia={};
+  lista.forEach(function(x){var vis={};x.vagas.forEach(function(v){v.ps.forEach(function(p){
+    if(vis[p.id]&&vis[p.id]!==v.rot)add(x,'conflito',(p.nome||p.cel)+' está em duas funções deste jogo: '+vis[p.id]+' e '+v.rot,p.nome);
+    if(vis[p.id])return;vis[p.id]=v.rot;
+    var k=x.date+'|'+p.id;(dia[k]=dia[k]||[]).push({x:x,v:v,p:p});});});});
+  Object.keys(dia).forEach(function(k){var L=dia[k];
+    for(var i=0;i<L.length;i++)for(var j=i+1;j<L.length;j++){var a=L[i],b=L[j],n=a.p.nome||a.p.cel,ba=a.v.role==='base',bb=b.v.role==='base';
+      var pes=S.people.filter(function(p){return p.nome===a.p.nome;})[0],t=function(q){return q.x.time?Engine.norm(q.x.time):'';};
+      var min=function(h){return +h.slice(0,2)*60+ +h.slice(3);},dif=t(a)&&t(b)?Math.abs(min(t(a))-min(t(b))):null;
+      if(ba&&bb){if(a.x.g&&b.x.g)continue;if(dif===null||dif>=180)continue;}
+      var mesmo=!ba&&!bb&&a.x.stadium&&Engine.norm(a.x.stadium)===Engine.norm(b.x.stadium)&&Engine.norm(a.x.city)===Engine.norm(b.x.city);
+      if(mesmo&&dif!==null&&dif>=120)continue;
+      if(!ba&&!bb&&pes&&pes.dobra&&a.x.g&&b.x.g&&dif!==null&&dif>=240&&L.length===2)continue;
+      add(b.x,'conflito',n+' também está em '+ptNome(a.x)+' ('+a.x.camp+(a.x.time?', '+a.x.time:'')+', '+a.v.rot+') no mesmo dia',a.p.nome,!ba&&!bb&&pes&&!pes.dobra&&a.x.g&&b.x.g&&dif!==null&&dif>=240&&L.length===2?[{a:'dobra',t:'Permitir que dobre',n:n}]:[]);}
+  });
+
+  /* 3. folgas do Portal, confirmações, vagas e dados */
+  var fol={};(d.folgas||[]).forEach(function(f){fol[f.pessoa_id+'|'+String(f.dia).slice(0,10)]=f.categoria||'folga';});
+  var cf={},mk={};
+  (d.confirmacoes||[]).forEach(function(c){cf[c.jogo_ref+'|'+Engine.norm(c.funcao)]=c;});
+  (d.marcas||[]).forEach(function(m){mk[m.jogo_ref+'|'+Engine.norm(m.funcao)+'|'+ptCompact(ptLimpa(m.pessoa))]=m.estado;});
+  var sem={},sl=Array.isArray(d.semConfirmacao)?d.semConfirmacao.map(String):[];
+  (d.campeonatos||[]).forEach(function(c){if(sl.indexOf(String(c.id))<0&&sl.indexOf(String(c.slug))<0)return;[c.label].concat(c.escala_camps||[]).forEach(function(n){sem[Engine.norm(n)]=1;});});
+  var nomes={};
+  lista.forEach(function(x){
+    var fut=x.date>=hj,semResp=[];
+    x.vagas.forEach(function(v){
+      v.ps.forEach(function(p){
+        var n=p.nome||p.cel,f=p.folga!=null&&fol[p.folga+'|'+x.date];
+        if(f)add(x,'folga',n+' está de '+f+' nesse dia, segundo as folgas do Portal',p.nome);
+        if(p.modo!=='igual'&&p.modo!=='apelido'&&x.date>=hj){var N=nomes[p.k]=nomes[p.k]||{p:p,n:0,hb:0};N.n++;if(x.g){N.hb++;N.f=N.f||{};N.f[ptFuncDe(v.role,x.comp)]=1;}}
+        if(!p.nome&&x.g)add(x,'nome','“'+p.cel+'” ('+v.rot+') não está no cadastro da ferramenta, então as regras não foram checadas','',[{a:'novo',t:'Cadastrar ou ligar a alguém',k:p.k}]);
+        if(!fut||x.forcada)return;
+        var c=cf[x.id+'|'+Engine.norm(v.rot)],m=mk[x.id+'|'+Engine.norm(v.rot)+'|'+p.k],um=v.ps.length===1?n:'Alguém em '+v.rot+' ('+v.ps.map(function(q){return q.nome||q.cel;}).join(', ')+')';
+        if(m==='confirmado')return;
+        if(c&&c.status&&c.status!=='confirmado')add(x,'recusa',um+' recusou a escala no Portal',v.ps.length===1?p.nome:'');
+        else if(m==='questao')add(x,'resposta',n+' está marcado com questões no Portal',p.nome);
+        else if(c&&c.status==='confirmado')return;
+        else if(c&&c.mudou_em)add(x,'resposta',um+' não respondeu desde que o jogo mudou',v.ps.length===1?p.nome:'');
+        else if(x.pub&&!sem[Engine.norm(x.camp)])semResp.push(n);
+      });
+      if(fut&&v.falta)add(x,'vaga',v.rot+': '+(v.falta>1?v.falta+' vagas abertas':'vaga aberta'));
+    });
+    if(semResp.length)add(x,'resposta','Escala publicada, ainda sem resposta: '+semResp.filter(function(n,i){return semResp.indexOf(n)===i;}).join(', '));
+    if(!fut||x.evento)return;
+    if(!x.time)add(x,'dados','Jogo sem horário');
+    if(!x.city)add(x,'dados','Jogo sem cidade');
+    else if(x.g&&x.g.region==='?')add(x,'dados','A cidade “'+x.city+'” não tem região na ferramenta','',[{a:'cidade',c:x.city,comp:x.comp}]);
+    if(x.ev){var df=[],ed=ptData(x.ev.data,x.camp),eh=ptHora(x.ev.hora);
+      if(ed&&ed!==x.date)df.push('data '+dlabel(ed));if(eh&&x.time&&eh!==x.time)df.push('horário '+eh);
+      if(x.ev.cidade&&x.city&&Engine.norm(x.ev.cidade).replace(/\s*[\/(-].*$/,'')!==Engine.norm(x.city).replace(/\s*[\/(-].*$/,''))df.push('cidade '+x.ev.cidade);
+      if(df.length)add(x,'dados','A tabela de jogos do Portal diz outra coisa: '+df.join(', '));}
+  });
+  return {lista:lista,nomes:Object.keys(nomes).map(function(k){return nomes[k];}).sort(function(a,b){return b.hb-a.hb||b.n-a.n;}),semData:semData};
+}
+function ptHoje(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function ptNome(x){return x.evento?(x.fase||'evento'):(x.home||'A definir')+' x '+(x.away||'A definir');}
+
+/* ---------- correções no painel: mudam só o cadastro da ferramenta, nunca o Portal ---------- */
+var PT_NOPORTAL={conflito:1,recusa:1,vaga:1,resposta:1,dados:1,folga:1,descanso:1,limite:1};
+function ptPes(n){return S.people.filter(function(p){return p.nome===n;})[0];}
+function ptFuncDe(role,comp){return role==='exec'?'exec':role==='base'?'base-'+comp:comp+'-'+role;}
+function ptFuncNome(f){var r=FUNCS.filter(function(x){return x[0]===f;})[0];return r?r[1]:f;}
+function ptFixFuncao(x,role,n){var f=ptFuncDe(role,x.comp),p=ptPes(n);if(!p)return [];
+  if((p.funcoes||[]).indexOf(f)<0)return [{a:'func',t:'Habilitar '+Engine.ROLE_LABEL[role]+(role==='exec'?'':' '+(x.comp==='C'?'na Copinha':'no Paulistão')),n:n,f:f}];
+  return x.comp==='C'&&p.copinhaAte!==''&&p.copinhaAte!=null?[{a:'fases',t:'Liberar todas as fases da Copinha',n:n}]:[];}
+function ptFixRegra(x,role,n,m){
+  var card=function(foco,t){return {a:'card',t:t,n:n,foco:foco};},p=ptPes(n)||{},g=x.g;
+  if(/^regra: /.test(m)){var tipo=/^regra: só trabalha/.test(m)?'soEm':'cota',out=[];
+    (S.prem.regras||[]).forEach(function(r,i){if(r.pessoa===n&&r.tipo===tipo&&r.ativo!==false&&r.trava!==false&&(!r.funcao||r.funcao===role)&&(!r.comp||r.comp===x.comp)&&(!r.de||x.date>=r.de)&&(!r.ate||x.date<=r.ate))out.push(card('regra:'+(r.id||i),'Editar a regra “'+Engine.ruleText(r)+'”'));});
+    return out.length?out:[card('regras','Ver as regras da pessoa')];}
+  if(/região|equipe deste jogo sai/.test(m)){var o=[card('campo:regiao'+x.comp,'Editar região da pessoa')],pr=x.comp==='C'?p.regiaoC:p.regiaoP;
+    if(/^fora da região/.test(m)&&pr&&g.region!=='?'&&g.region===g.crewRegion&&!g.region2)o.push({a:'sec',t:'Aceitar '+pr+' como base secundária de '+x.city,c:x.city,comp:x.comp,r:pr});
+    return o;}
+  if(/bloqueado para jogos/.test(m))return [card('campo:detBloq','Editar detentores bloqueados')];
+  if(/reservado para a produção de campo/.test(m))return [card('campo:clubeFixo','Editar clube fixo')];
+  return [card('planos','Editar os planos do Paulistão')];
+}
+function ptCidade(mapa,c){var m=S.prem[mapa]=S.prem[mapa]||{},k=Object.keys(m).filter(function(x){return Engine.norm(x)===Engine.norm(c);})[0];return k||c;}
+function ptCard(n,foco){
+  openFicha(n);if(!$('dlgPerson').open)return;
+  var el=null,q=String(foco||'').split(':');
+  if(q[0]==='regra'){var ix=(S.prem.regras||[]).findIndex(function(r,i){return String(r.id||i)===q[1];});el=$('fpRules').querySelector('[data-ri="'+ix+'"]');}
+  else if(q[0]==='regras')el=$('fpRules');
+  else if(q[0]==='planos')el=$('fpPlans');
+  else if(q[0]==='campo'){var b=q[1]==='funcoes'?$('fpForm').querySelector('[data-func]'):$('fpForm').querySelector('[data-f="'+q[1]+'"],[data-pdet="'+q[1]+'"]');el=b&&b.closest('.fgrid>label');}
+  if(!el)return;
+  el.scrollIntoView({block:'center'});el.classList.add('ptfoco');setTimeout(function(){el.classList.remove('ptfoco');},3500);
+  var i=el.querySelector('input,select,button');if(i)i.focus({preventScroll:true});
+}
+var ptNovoK=null;
+function ptNovo(k){
+  var N=k&&PT.r?PT.r.nomes.filter(function(n){return n.p.k===k;})[0]:null,cel=N?N.p.cel:'';
+  if(k&&!N&&PT.r)PT.r.lista.some(function(x){return x.vagas.some(function(v){return v.ps.some(function(p){if(p.k===k){cel=p.cel;return true;}});});});
+  ptNovoK=k||null;var fs=N&&N.f||{};
+  $('ptnTit').textContent=cel?'“'+cel+'” no Portal':'Adicionar colaborador';
+  $('ptnLigaBox').classList.toggle('hide',!k);
+  $('ptnLiga').innerHTML='<option value="">Não, é uma pessoa nova</option>'+S.people.map(function(p){return p.nome;}).filter(Boolean).sort(function(a,b){return a.localeCompare(b,'pt-BR');}).map(function(n){return '<option>'+esc(n)+'</option>';}).join('');
+  $('ptnNome').value=cel;$('ptnFuncs').innerHTML=FUNCS.map(function(f){return '<button type="button" data-ptf="'+f[0]+'" aria-pressed="'+!!fs[f[0]]+'">'+f[1]+'</button>';}).join('');
+  $('ptnRC').innerHTML=regionOpts('SP');$('ptnRP').innerHTML=regionOpts('SP');$('ptnLocal').checked=false;$('ptnErr').textContent='';ptNovoModo();
+  $('dlgPtNovo').showModal();$('ptnNome').focus();
+}
+function ptNovoModo(){var l=!!$('ptnLiga').value;$('ptnDados').classList.toggle('hide',l);$('ptnCard').classList.toggle('hide',l);$('ptnOk').textContent=l?'Ligar':'Cadastrar';}
+function ptNovoSalva(abrir){
+  var l=$('ptnLiga').value;
+  if(l){PT.lig[ptNovoK]=l;ptGuardaLig();$('dlgPtNovo').close();ptAtualiza(true);return;}
+  var n=$('ptnNome').value.trim().replace(/\s+/g,' ');
+  if(!n){$('ptnErr').textContent='Escreva o nome.';return;}
+  if(S.people.some(function(p){return ptCompact(p.nome)===ptCompact(n);})){$('ptnErr').textContent='Já existe alguém com esse nome no cadastro.'+(ptNovoK?' Escolha a pessoa na lista acima.':'');return;}
+  S.people.unshift({nome:n,funcoes:[].slice.call($('ptnFuncs').querySelectorAll('[aria-pressed="true"]')).map(function(b){return b.dataset.ptf;}),regiaoC:$('ptnRC').value,regiaoP:$('ptnRP').value,prioridades:'',metaP:'',metaC:'',indisp:[],email:'',local:$('ptnLocal').checked,clubeFixo:'',dobra:false,detPref:'',detBloq:'',semanaExt:'',semanaBase:'',parceiroC:'',parceiroP:'',copinhaAte:'',prioCopinha:false,alternativa:false,standby:'',ativo:true});
+  if(ptNovoK&&ptNovoK!==ptCompact(n)){PT.lig[ptNovoK]=n;ptGuardaLig();}
+  $('dlgPtNovo').close();recompute();if(abrir)ptCard(n);
+}
+function ptGuardaLig(){try{localStorage.setItem(PT_LIG,JSON.stringify(PT.lig));}catch(e){}}
+function ptCorrige(f){
+  var p=f.n&&ptPes(f.n);
+  if(f.a==='novo')return ptNovo(f.k);
+  if(f.a==='sec'){var m2=f.comp==='C'?'regioesC2':'regioesP2';S.prem[m2]=S.prem[m2]||{};S.prem[m2][ptCidade(f.comp==='C'?'regioesC':'regioesP',f.c)]=f.r;return recompute();}
+  if(!p){toast('Essa pessoa não está mais no cadastro.');return;}
+  if(f.a==='card')return ptCard(f.n,f.foco);
+  if(f.a==='indisp')return openAvail(S.people.indexOf(p));
+  if(f.a==='func'){p.funcoes=p.funcoes||[];if(p.funcoes.indexOf(f.f)<0)p.funcoes.push(f.f);}
+  else if(f.a==='fases')p.copinhaAte='';
+  else if(f.a==='ativar')p.ativo=true;
+  else if(f.a==='dobra')p.dobra=true;
+  recompute();
+}
+function ptTotal(){return PT.r?PT.r.lista.reduce(function(s,x){return s+x.itens.length;},0):0;}
+function ptAtualiza(avisa){
+  var a=ptTotal();PT.r=PT.d?ptAnalisa(PT.d):null;ptRender();
+  var b=ptTotal();if(avisa===true&&a!==b&&$('v-portal').classList.contains('on'))toast(b<a?(a-b)+(a-b>1?' avisos resolvidos':' aviso resolvido')+' no painel.':(b-a)+(b-a>1?' avisos novos':' aviso novo')+' depois da mudança.');
+}
+/* qualquer mudança no cadastro (card, regras, desfazer, outra pessoa da equipe) reavalia o painel */
+var ptRenderAllSite=renderAll;
+renderAll=function(){ptRenderAllSite();if(PT.d)ptAtualiza(!restoring);};
+function ptBotoes(x,i){
+  var ix=PT.r.lista.indexOf(x)+'|'+x.itens.indexOf(i);
+  var h=i.fix.map(function(f,k){return f.a==='cidade'?'<label>Equipe sai de <select data-ptcid="'+esc(f.c)+'" data-ptcomp="'+f.comp+'">'+regionOpts('')+'</select></label>':'<button class="btn small" data-ptfix="'+ix+'|'+k+'">'+esc(f.t)+'</button>';}).join('');
+  if(PT_NOPORTAL[i.cat]&&!(i.fix.length&&i.fix[0].a==='indisp')&&!(i.fix.length&&i.fix[0].a==='cidade'))h+='<a href="'+PT_ORIGEM+'" target="_blank" rel="noopener">Corrigir no Portal</a>';
+  return h?'<span class="ptfx">'+h+'</span>':'';
+}
+function ptRender(){
+  var on=!!PT.r;$('ptCorpo').classList.toggle('hide',!on);$('ptApagar').classList.toggle('hide',!on);$('ptAjuda').open=!on;
+  if(!on){$('ptQuando').textContent='Nenhum dado do Portal neste navegador ainda.';$('ptAvisos').innerHTML='';$('ptBadge').classList.add('hide');return;}
+  var em=new Date(PT.d.em);$('ptQuando').textContent='Retrato do Portal de '+em.toLocaleDateString('pt-BR')+' às '+em.toTimeString().slice(0,5)+'. Não atualiza sozinho.';
+  var av=[];if((PT.d.avisos||[]).length)av.push('Não consegui ler do Portal: '+PT.d.avisos.join('; ')+'. As checagens que dependem disso ficaram de fora.');
+  if(PT.r.semData)av.push(PT.r.semData+' linha'+(PT.r.semData>1?'s':'')+' com gente escalada e sem data no Portal não aparece'+(PT.r.semData>1?'m':'')+' abaixo.');
+  $('ptAvisos').innerHTML=av.map(function(a){return '<div class="dirty" role="status"><span>'+esc(a)+'</span></div>';}).join('');
+  var L=PT.r.lista,camps={},pess={};
+  L.forEach(function(x){camps[x.camp]=1;x.vagas.forEach(function(v){v.ps.forEach(function(p){pess[p.id]=p.nome||p.cel;});});});
+  function opt(el,tudo,kv){var v=el.value;el.innerHTML='<option value="">'+tudo+'</option>'+kv.map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>';}).join('');el.value=v;if(el.value!==v)el.value='';}
+  opt($('ptCamp'),'Todos',Object.keys(camps).sort().map(function(c){return [c,c];}));
+  opt($('ptPes'),'Todas',Object.keys(pess).map(function(k){return [k,pess[k]];}).sort(function(a,b){return a[1].localeCompare(b[1],'pt-BR');}));
+  var de=$('ptDe').value,ate=$('ptAte').value,camp=$('ptCamp').value,pe=$('ptPes').value;
+  var base=L.filter(function(x){return (!de||x.date>=de)&&(!ate||x.date<=ate)&&(!camp||x.camp===camp)&&(!pe||x.vagas.some(function(v){return v.ps.some(function(p){return p.id===pe;});}));});
+  function itens(x){return x.itens.filter(function(i){return !pe||!i.pes||'p:'+i.pes===pe;});}
+  var ct={};base.forEach(function(x){itens(x).forEach(function(i){ct[i.cat]=(ct[i.cat]||0)+1;});});
+  if(PT.cat&&!ct[PT.cat])PT.cat='';
+  $('ptCats').innerHTML=PT_CATS.filter(function(c){return ct[c[0]];}).map(function(c){return '<button class="'+c[1]+'" data-ptcat="'+c[0]+'" aria-pressed="'+(PT.cat===c[0])+'"><b>'+ct[c[0]]+'</b>'+c[2]+'</button>';}).join('')||'<span class="note">Nenhuma inconsistência neste filtro.</span>';
+  var gr=L.reduce(function(s,x){return s+(x.date>=ptHoje()?x.itens.filter(function(i){return ['conflito','folga','recusa'].indexOf(i.cat)>=0;}).length:0);},0);
+  $('ptBadge').textContent=gr;$('ptBadge').classList.toggle('hide',!gr);
+  var ver=base.filter(function(x){var i=itens(x);return PT.cat?i.some(function(y){return y.cat===PT.cat;}):!$('ptSo').checked||i.length;}),out=[],ult='';
+  ver.forEach(function(x){
+    if(x.date!==ult){if(ult)out.push('</div>');ult=x.date;out.push('<div class="day"><div class="day-h"><span class="d">'+dlabel(x.date)+'</span><span class="w">'+dow(x.date)+'</span></div>');}
+    var it=itens(x).filter(function(i){return !PT.cat||i.cat===PT.cat;});
+    out.push('<div class="ptj"><h4>'+esc(x.time||'sem horário')+' · '+esc(ptNome(x))+'</h4><div class="m">'+esc([x.camp,x.fase,[x.stadium,x.city].filter(Boolean).join(', '),x.det.join(', '),x.pub?'escala publicada':'escala não publicada'].filter(Boolean).join(' · '))+'</div><div class="ptv">'+
+      x.vagas.filter(function(v){return v.ps.length||v.falta;}).map(function(v){return '<span><i>'+v.rot+'</i>'+v.ps.map(function(p){return '<button class="ptp" title="'+(p.nome?'Abrir o card':'Cadastrar ou ligar a alguém')+'" '+(p.nome?'data-ptcard="'+esc(p.nome)+'"':'data-ptnovo="'+esc(p.k)+'"')+'>'+esc(p.nome||p.cel)+'</button>';}).concat(v.falta?['<span class="vz">vaga aberta</span>']:[]).join(', ')+'</span>';}).join('')+'</div>'+
+      (it.length?'<ul class="pti">'+it.map(function(i){var c=PT_CATS.filter(function(q){return q[0]===i.cat;})[0];return '<li class="'+c[1]+'"><b>'+c[2]+':</b> '+esc(i.msg)+ptBotoes(x,i)+'</li>';}).join('')+'</ul>':'')+'</div>');
+  });
+  if(ult)out.push('</div>');
+  $('ptDias').innerHTML=out.join('')||'<div class="empty">Nenhum jogo com esses filtros.</div>';
+  var N=PT.r.nomes;$('ptNomes').classList.toggle('hide',!N.length);
+  var falta=N.filter(function(n){return !n.p.nome;}).length;
+  $('ptNomes').querySelector('summary').textContent='Nomes do Portal para conferir: '+falta+' sem cadastro, '+(N.length-falta)+' ligados por semelhança ou por você';
+  var ops=S.people.map(function(p){return p.nome;}).filter(Boolean).sort(function(a,b){return a.localeCompare(b,'pt-BR');});
+  $('ptNomesL').innerHTML=N.map(function(n){return '<label class="ptnm"><b>'+esc(n.p.cel)+'</b><span class="note" style="margin:0">'+n.n+' jogo'+(n.n>1?'s':'')+(n.hb?'':', só em outros campeonatos')+'</span> é <select data-ptlig="'+esc(n.p.k)+'"><option value="">'+(n.p.nome&&n.p.modo==='parecido'?'(automático) '+esc(n.p.nome):'sem cadastro')+'</option>'+ops.map(function(o){return '<option'+(n.p.modo==='manual'&&n.p.nome===o?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select>'+(n.p.nome?'':' <button class="btn small" data-ptnovo="'+esc(n.p.k)+'">Cadastrar</button>')+'</label>';}).join('');
+}
+function ptRecebe(d){
+  /* telefones que venham junto do nome não são guardados */
+  d.escala.forEach(function(r){PT_COL.forEach(function(c){if(r[c[0]])r[c[0]]=String(r[c[0]]).split('/').map(function(n){return n.replace(/[\s-]*(\(?\d{2}\)?[\s.-]?)?\d{4,5}[\s.-]?\d{4}\s*$/,'');}).join('/');});});
+  PT.d=d;try{localStorage.setItem(PT_KEY,JSON.stringify(d));}catch(e){toast('Os dados abriram, mas não couberam no navegador: vão sumir ao recarregar.');}
+  PT.cat='';if(!$('ptDe').value||$('ptDe').value<ptHoje())$('ptDe').value=ptHoje();ptAtualiza();location.hash='portal';showTab('portal');toast('Escala do Portal carregada.');
+}
+function ptInicia(){
+  try{PT.d=JSON.parse(localStorage.getItem(PT_KEY)||'null');PT.lig=JSON.parse(localStorage.getItem(PT_LIG)||'{}')||{};}catch(e){PT.d=null;PT.lig={};}
+  $('ptFav').href='javascript:'+encodeURIComponent('('+ptFavorito.toString()+')('+JSON.stringify(location.origin+location.pathname)+','+JSON.stringify(PT_ORIGEM)+');void 0');
+  $('ptFav').addEventListener('click',function(e){e.preventDefault();toast('Arraste este botão para a barra de favoritos e clique nele lá no Portal.');});
+  $('ptDe').value=ptHoje();
+  ['ptDe','ptAte','ptCamp','ptPes','ptSo'].forEach(function(i){$(i).addEventListener('change',ptRender);});
+  $('ptCats').addEventListener('click',function(e){var b=e.target.closest('[data-ptcat]');if(!b)return;PT.cat=PT.cat===b.dataset.ptcat?'':b.dataset.ptcat;ptRender();});
+  $('ptNomesL').addEventListener('change',function(e){var k=e.target.dataset.ptlig;if(!k)return;if(e.target.value)PT.lig[k]=e.target.value;else delete PT.lig[k];ptGuardaLig();ptAtualiza(true);});
+  $('ptApagar').addEventListener('click',function(){localStorage.removeItem(PT_KEY);PT.d=null;ptAtualiza();});
+  $('v-portal').addEventListener('click',function(e){
+    var b=e.target.closest('[data-ptfix],[data-ptcard],[data-ptnovo],#ptAdd');if(!b)return;e.preventDefault();
+    if(b.id==='ptAdd')return ptNovo('');
+    if(b.dataset.ptcard)return ptCard(b.dataset.ptcard);
+    if(b.dataset.ptnovo)return ptNovo(b.dataset.ptnovo);
+    var q=b.dataset.ptfix.split('|'),x=PT.r.lista[+q[0]],i=x&&x.itens[+q[1]],f=i&&i.fix[+q[2]];if(f)ptCorrige(f);
+  });
+  $('ptDias').addEventListener('change',function(e){var c=e.target.dataset.ptcid;if(!c||!e.target.value)return;var m=e.target.dataset.ptcomp==='C'?'regioesC':'regioesP';S.prem[m]=S.prem[m]||{};S.prem[m][ptCidade(m,c)]=e.target.value;recompute();});
+  $('ptnFuncs').addEventListener('click',function(e){var b=e.target.closest('[data-ptf]');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');});
+  $('ptnLiga').addEventListener('change',ptNovoModo);
+  $('ptnOk').addEventListener('click',function(){ptNovoSalva(false);});
+  $('ptnCard').addEventListener('click',function(){ptNovoSalva(true);});
+  $('ptnCancel').addEventListener('click',function(){$('dlgPtNovo').close();});
+  window.addEventListener('message',function(e){
+    if(e.origin!==PT_ORIGEM||!e.data||e.data.tipo!=='escala-portal'||!Array.isArray(e.data.escala))return;
+    if(e.source)e.source.postMessage({tipo:'escala-portal-ok',em:e.data.em},e.origin);
+    if(PT.d&&PT.d.em===e.data.em)return;
+    ptRecebe(e.data);
+  });
+  document.querySelector('nav.tabs').addEventListener('click',function(e){if(e.target.closest('[data-tab="portal"]')&&PT.d)ptAtualiza();});
+  try{ptAtualiza();}catch(e){PT.d=null;PT.r=null;ptRender();toast('Não consegui abrir o último retrato do Portal. Traga de novo pelo favorito.');}
+}
+ptInicia();
+
 var h=location.hash.slice(1);if($('v-'+h)||/^(resumo|regras|premissas)$/.test(h))showTab(h);
 $('aiPanel').classList.add('hide');
 if(window.claude&&window.claude.use){
